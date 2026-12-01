@@ -1,5 +1,5 @@
-const VERSION = 'P86';
-const CACHE_NAME = 'arena-fps-v8-p84';
+const VERSION = 'P87';
+const CACHE_NAME = 'arena-fps-v8-p87-reactions';
 const CORE = [
   './', './index.html', './style.css', './three.min.js', './script.js', './app.js',
   './industrial-materials.js', './perf-telemetry.js', './weapons.js', './enemies.js', './upgrades.js', './maps.js', './incursion.js', './terminal-props.js', './gamepad-map.js', './deck.js',

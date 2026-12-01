@@ -129,7 +129,7 @@ let activeTerrain = null;             // P67: mapa com mezanino ativo (null = pi
 const gAt = (x, z) => activeTerrain ? Arena.groundAt(activeTerrain, x, z) : 0;
 let mapMeshes = [], curMap = -1, navGrid = null, activeMapLook = 'classic';     // navGrid = grade do A* (recriada a cada mapa)
 let incTerminalViews = Object.create(null); let incTurrets = [];
-let incDoors = [], incCams = [];
+let incDoors = [], incCams = [], incReactionLights = [], incReactionBeacons = [], lastBuildingReactionState = null;
 const signTex = {}, SIGN_LABELS = ['SEGURANÇA', 'CORREDOR A', 'SERVIDORES', 'ARQUIVO', 'SETOR B', 'SAÍDA'], SIGN_ARROWS = ['←', '→', '↑', '→', '←', '↑'];
 function signTexture(label, arrow, color) {                      // P60: placa de direção (cor = tira do prédio); textura em cache por texto+cor
   const key = label + arrow + color; if (signTex[key]) return signTex[key];
@@ -406,8 +406,11 @@ function loadMap(index) {
   hemiLight.color.copy(hemiBase); if (scene.fog) { scene.fog.near = FOG_NEAR; scene.fog.far = FOG_FAR; } activeTerrain = inc && appliedQuality !== 'low' && (M.decks || M.ramps) ? M : null;    // P67: mezanino só em Média/Alta
   if (activeTerrain) buildDecks(M);
   if (inc && appliedQuality === 'high') addPuddles(M);   // P62: poças com reflexo falso só em qualidade Alta
-  (M.glows || []).forEach(([x, y, z, w, h, d, c]) => {  // detalhes luminosos (telas, LEDs): sem colisão, material compartilhado por cor
-    const g = new THREE.Mesh(blockGeo, glowMat(c)); g.scale.set(w, h, d); g.position.set(x, y, z); scene.add(g); mapMeshes.push(g);
+  incReactionLights = []; incReactionBeacons = []; lastBuildingReactionState = null;
+  (M.glows || []).forEach(([x, y, z, w, h, d, c]) => {  // detalhes luminosos (telas, LEDs): sem colisão; no prédio usam material próprio para reagir
+    const material = inc ? new THREE.MeshBasicMaterial({ color: c }) : glowMat(c);
+    const g = new THREE.Mesh(blockGeo, material); g.scale.set(w, h, d); g.position.set(x, y, z); scene.add(g); mapMeshes.push(g);
+    if (inc) incReactionLights.push({ mesh: g, base: c });
   });
   Object.values(incTerminalViews).forEach(v => Arena.disposeIncursionTerminal && Arena.disposeIncursionTerminal(v));   // libera malhas/materiais dos consoles do mapa anterior
   incTerminalViews = Object.create(null);
@@ -424,7 +427,7 @@ function loadMap(index) {
   });
   (M.cameras || []).forEach(c => {                        // câmeras de segurança: corpo escuro + luz (vermelha = ativa)
     const g = new THREE.Group(); g.position.set(c.x, 3.25, c.z);
-    const body = new THREE.Mesh(blockGeo, camBodyMat); body.scale.set(0.34, 0.26, 0.55); const lamp = new THREE.Mesh(blockGeo, glowMat(0xff2a3a)); lamp.scale.set(0.12, 0.12, 0.05); lamp.position.set(0, 0, 0.3);
+    const body = new THREE.Mesh(blockGeo, camBodyMat); body.scale.set(0.34, 0.26, 0.55); const lamp = new THREE.Mesh(blockGeo, new THREE.MeshBasicMaterial({ color: 0xff2a3a })); lamp.scale.set(0.12, 0.12, 0.05); lamp.position.set(0, 0, 0.3);
     g.add(body, lamp); scene.add(g); mapMeshes.push(g); incCams.push({ g, lamp, c, power: 1 });
   });
   (M.turrets || []).forEach(c => {                        // torretas: base + cano + lente (lente brilha ao carregar o tiro)
@@ -436,6 +439,8 @@ function loadMap(index) {
   });
   if (inc && Arena.createIncursionTerminal) Object.entries(M.terminals || {}).forEach(([id, terminal]) => {
     const view = Arena.createIncursionTerminal({ ...terminal, id }); scene.add(view); mapMeshes.push(view); incTerminalViews[id] = view;
+    const beaconMat = new THREE.MeshBasicMaterial({ color: M.strip || 0x4de7ff });
+    const beacon = new THREE.Mesh(blockGeo, beaconMat); beacon.scale.set(0.08, 0.42, 0.08); beacon.position.set(terminal.x + 0.9, 1.35, terminal.z); scene.add(beacon); mapMeshes.push(beacon); incReactionBeacons.push({ mesh: beacon, base: M.strip || 0x4de7ff, phase: incReactionBeacons.length * 1.7 });
   });
   ceilingMesh.visible = !!M.ceiling; if (M.ceiling) ceilingMesh.position.y = M.ceiling;   // teto só nos mapas internos
   stripMat.color.setHex(M.strip);                      // faixas luminosas (só visual: não entram em solids, não bloqueiam tiro)
@@ -1048,7 +1053,7 @@ function updateIncursion(dt) {
   if (pScanCd > 0 && inc.scanCd <= 0) sysNote('SCAN pronto (tecla T)', 'ok');
   if (pJamT > 0 && inc.jamT <= 0) sysNote('Jammer terminou: câmeras e torretas religadas', 'warn');
   if (pJamCd > 0 && inc.jamCd <= 0) sysNote('JAM pronto', 'ok');
-  deckBtnEl.classList.toggle('hidden', !!inc.done); updateScanWave(dt); updateHolo(); updateDronePip(); updateIncDoors(dt); updateIncCameras(dt); updateIncTurrets(dt); drawDroneMarks();
+  deckBtnEl.classList.toggle('hidden', !!inc.done); updateScanWave(dt); updateHolo(); updateDronePip(); updateIncDoors(dt); updateIncCameras(dt); updateIncursionReactions(dt); updateIncTurrets(dt); drawDroneMarks();
   if (inc.alarmT > 0) {                                                        // alarme: só troca cores (não mexe em luzes = sem recompilar shader)
     inc.alarmT -= dt; const f = (Math.sin(inc.time * 7) + 1) / 2;
     stripMat.color.setRGB(0.6 + 0.4 * f, 0.1, 0.08); if (scene.fog) scene.fog.color.setRGB(0.12 + 0.1 * f, 0.02, 0.02);
@@ -1072,6 +1077,24 @@ function updateIncursion(dt) {
     if (inc.hold >= st.hold) { if (st.choose) openIncChoice(st); else { cineStart(); banner('ACESSO CONCEDIDO\nPRÓXIMO SETOR', 2); sfx.objective(); enterIncStage(inc.stage + 1); } }
   }
   updateIncursionHud();
+}
+const BUILDING_REACTION_COLORS = { normal: 0x4de7ff, unlocked: 0x3ddc84, alert: 0xffc857, overload: 0xff6a3d, alarm: 0xff3b5f, emergency: 0xff3048 };
+function incBuildingState() { return Arena.incursionVisualState ? Arena.incursionVisualState(inc) : 'normal'; }
+function updateIncursionReactions(dt) {
+  if (!inc || !Arena.incursionVisualState) return;
+  const state = incBuildingState(), hex = BUILDING_REACTION_COLORS[state] || BUILDING_REACTION_COLORS.normal;
+  if (state !== lastBuildingReactionState) {
+    if (lastBuildingReactionState !== null && sfx && sfx.building) sfx.building(state);
+    lastBuildingReactionState = state;
+  }
+  incReactionLights.forEach((item, i) => {
+    const c = state === 'normal' ? item.base : (i % 3 === 0 && (state === 'alarm' || state === 'emergency') ? 0xff3048 : hex);
+    item.mesh.material.color.setHex(c);
+  });
+  const pulse = state === 'normal' || state === 'unlocked' ? 1 : 0.45 + (Math.sin(inc.time * (state === 'emergency' ? 10 : 5)) + 1) * 0.28;
+  incReactionBeacons.forEach(item => { item.mesh.material.color.setHex(hex); item.mesh.scale.y = 0.42 * pulse; });
+  incDoors.forEach(d => d.lampMat.color.setHex(d.open > 0.5 ? 0x3ddc84 : hex));
+  incCams.forEach(cam => cam.lamp.material.color.setHex((Arena.camerasOff(inc.security, inc.targets) || inc.jamT > 0) ? 0x3ddc84 : hex));
 }
 function updateIncDoors(dt) {                            // abre a porta quando o jogador ou um inimigo chega perto
   for (const d of incDoors) {

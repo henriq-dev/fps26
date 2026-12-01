@@ -6,6 +6,7 @@ terminais físicos, interação com E, NEXUS) e mais: Campus (4º prédio), deck
 lobby novo e P56–P62 visuais. Base única = **P62**. Esta lista junta os pendentes das duas linhas.
 
 ## Já feito (não repetir)
+P87: reconciliação visual p24 sobre a base p86 — estados dos prédios, glows/LEDs, beacons, portas/câmeras e áudio procedural por transição.
 P83: Mira avançada (opcional).
 P82: mais músicas — synthwave, cyberpunk e punk cibernético (16 faixas) com seletor de estilo.
 P81: recuo visual ajustável e mira que abre ao atirar (só visual).

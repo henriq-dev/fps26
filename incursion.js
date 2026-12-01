@@ -205,6 +205,17 @@ Arena.cameraSees = (cam, ang, px, pz, range = 15, halfFov = 0.5) => {
   return (dx * Math.sin(ang) + dz * Math.cos(ang)) / d > Math.cos(halfFov);
 };
 Arena.camerasOff = (security, targets) => security === 'cameras' || (Array.isArray(targets) && targets.includes('derrubar'));
+// P87: estado visual puro; não altera dano, colisão, A* ou regras de vitória.
+Arena.incursionVisualState = inc => {
+  if (!inc) return 'normal';
+  if (inc.overrun) return 'emergency';
+  if ((inc.alarmT || 0) > 0) return 'alarm';
+  const targets = Array.isArray(inc.targets) ? inc.targets : [];
+  if (targets.includes('destruir')) return 'overload';
+  if ((inc.alertT || 0) > 0 || targets.includes('dados')) return 'alert';
+  if ((inc.stage || 0) > 0 || targets.includes('virus') || targets.includes('derrubar')) return 'unlocked';
+  return 'normal';
+};
 // A barra de invasão só sobe com o console visível, E segurado e SEM bloqueio (depois de dano, só volta a subir ao soltar e apertar E de novo)
 Arena.holdAllowed = ({ inRange, held, lockout }) => !!inRange && !!held && !lockout;
 

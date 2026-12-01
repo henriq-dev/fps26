@@ -2,6 +2,10 @@
 
 Base consolidada: P37. O Pacote 38 amplia o arsenal e o acabamento visual, mantendo as regras centrais de combate, colisão e navegação; medições de desempenho em aparelho/GPU real continuam pendentes.
 
+## Pacote 87 — Reconciliação visual p24 sobre a base p86
+
+Reintroduzir de forma integrada os estados visuais e o áudio procedural das reações dos prédios, preservando a implementação já consolidada de portas, câmeras, torretas, terminais, cyberdeck, música e PWA. Não copiar módulos p24 inteiros nem alterar colisão, A* ou combate.
+
 ## Pacote 38 — Arsenal e legibilidade visual
 
 Reutilizar a identidade neon/industrial existente e a arquitetura clássica Three.js r128. Acrescentar duas armas com modelos procedurais, stats balanceados e perfis visuais próprios, preservando o funcionamento das oito armas atuais; tornar listas, slots e atalhos de teclado dinâmicos para dez armas. Adicionar motas energéticas de vida curta por pool limitado e material/geometria reutilizáveis, sem alterar colisões, raycasts ou dano das armas existentes. Enriquecer a interface desenhada nas telas físicas NEXUS e reforçar a leitura de painéis/terminais sem aumentar desnecessariamente draw calls. Rever o scroll/safe-area dos slots touch e corrigir somente problemas responsivos reproduzíveis; gamepad PlayStation será validado por API/código, sem declarar teste físico quando não houver dispositivo conectado. Estrutura mantida: `script.js` para jogo/input/modelos/FX, `weapons.js` para dados do arsenal, `terminal-props.js` para terminais/telas, `style.css` para HUD e responsividade, `tests/core.test.js` para contratos/regressões e `sw.js` para cache offline versionado.

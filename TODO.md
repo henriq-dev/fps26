@@ -2,6 +2,15 @@
 
 > P69: itens antigos já entregues foram marcados `[x]`. A lista viva e correta é a **LISTA-MESTRA.md**.
 
+## Pacote 87 — Reconciliação visual p24 sobre a base p86 `[~]`
+
+- [x] Criar estado visual puro `normal`, `unlocked`, `alert`, `overload`, `alarm` e `emergency`.
+- [x] Fazer glows/LEDs, portas, câmeras e beacons reagirem ao estado sem alterar colisão, A* ou combate.
+- [x] Reintroduzir feedback sonoro procedural somente nas transições de estado.
+- [x] Adicionar testes de estado e áudio, preservando a suíte p24–p86.
+- [x] Atualizar o cache offline para `arena-fps-v8-p87-reactions`.
+- [ ] Fazer playtest humano nos quatro prédios e medir aparelho móvel real.
+
 ## Pacote 86 — Granada × porta + anel do chefe (opção) `[x]`
 
 ## Pacote 85 — Sair para o menu + notebook + correções `[x]`

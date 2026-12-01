@@ -1,6 +1,6 @@
-# Relatório atual — Arena FPS v8 · Pacote P83
+# Relatório atual — Arena FPS v8 · Pacote P87
 
-**Base de integração:** P53 + diagnóstico de instalação. **Última atualização:** pacote P54 em 22/11/2026.  
+**Base de integração:** P86 + reconciliação visual p24. **Última atualização:** Pacote P87 em 01/12/2026.  
 **Projeto:** Arena FPS — Three.js r128, scripts clássicos, namespace `Arena`.
 
 ## Pacote 86 — Granada × porta e anel do chefe opcional (27/11/2026)
@@ -1466,3 +1466,25 @@ Referência enviada: desktop com janela de terminal (prompt `usuario@maquina:~$`
 
 Testes: `./test.sh` aprovado (desenho da tela e terminal ocioso); Chromium: monitor do KVM mostra a janela de terminal, 0 erros JS. Armas, dano, IA, colisão: intocados.
 **Limites:** a tela 3D do console é pequena, então o texto só fica legível de perto; o laptop 3D aparece só durante a subida/descida (depois o overlay cobre).
+
+
+## Pacote 87 — Reconciliação visual p24 sobre a base p86 (01/12/2026)
+
+A base p86 foi preservada como linha principal. Em vez de reintroduzir o antigo `building-reactions.js` e duplicar portas/câmeras, a camada foi integrada ao runtime já consolidado em `incursion.js`, `script.js`, `audio.js` e `sw.js`.
+
+Foi adicionada a regra pura `Arena.incursionVisualState()` com os estados `normal`, `unlocked`, `alert`, `overload`, `alarm` e `emergency`. Os glows/LEDs ambientais dos prédios passam a ter materiais próprios durante a Incursão e mudam de cor conforme vírus, roubo de dados, destruição do núcleo, detecção, alarme e resposta total. Beacons visuais foram acrescentados junto aos consoles físicos, enquanto portas e câmeras preservam a lógica já existente de abertura, bloqueio, detecção, desligamento e jammer.
+
+O feedback `sfx.building(state)` foi restaurado no áudio procedural. Ele só é chamado quando o estado muda, não a cada frame, e não substitui a música P80–P82 nem os sons do cyberdeck. Colisões, bloqueio de projéteis, A*, torretas, armas, dano, IA, gamepad, cyberdeck e regras de vitória do p86 foram preservados.
+
+### Validação p87
+
+- Testes Node p24–p86: aprovados.
+- Testes novos p87 de estados visuais e áudio: aprovados.
+- Sintaxe de todos os JavaScript: aprovada.
+- Boot HTTP/Chromium desktop e mobile: aprovado; capturas `arena-fps-p87-desktop.png` e `arena-fps-p87-mobile.png` geradas.
+- Cache offline versionado como `arena-fps-v8-p87-reactions`.
+- Backup de rollback preservado em `/home/ubuntu/arena-fps-p86-before-reconciliation`.
+
+### Limitações
+
+Ainda falta playtest humano nos quatro prédios, escuta em navegador/dispositivo real, comparação Baixa/Média/Alta e medição real de FPS móvel. A validação automatizada não equivale a aceite físico.

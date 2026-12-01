@@ -173,6 +173,8 @@ assert.ok(right.pan > 0.9 && left.pan < -0.9);
 assert.ok(right.gain < 1 && right.gain > 0.2);
 const audioProbe = A.createAudio(() => 0.5);
 assert.equal(typeof audioProbe.sfx.casing, 'function');
+assert.equal(typeof audioProbe.sfx.building, 'function');
+assert.doesNotThrow(() => audioProbe.sfx.building('alarm'));
 assert.doesNotThrow(() => audioProbe.sfx.casing(1, 2, 0.7));
 
 const boxes = [{ minX: -1, maxX: 1, minZ: -1, maxZ: 1 }];
@@ -328,6 +330,17 @@ assert.ok(!A.holdAllowed({ inRange: false, held: true, lockout: false }) && !A.h
   }
 }
 console.log('p24: portas, câmeras, bloqueio e consoles OK');
+// ---- p87: reconciliação visual p24 sobre a base p86 ----
+assert.equal(A.incursionVisualState(null), 'normal');
+assert.equal(A.incursionVisualState({ stage: 1, targets: [], alarmT: 0 }), 'unlocked');
+assert.equal(A.incursionVisualState({ stage: 1, targets: ['virus'], alarmT: 0 }), 'unlocked');
+assert.equal(A.incursionVisualState({ stage: 1, targets: ['dados'], alarmT: 0 }), 'alert');
+assert.equal(A.incursionVisualState({ stage: 1, targets: ['destruir'], alarmT: 0 }), 'overload');
+assert.equal(A.incursionVisualState({ stage: 1, targets: ['dados'], alarmT: 12 }), 'alarm');
+assert.equal(A.incursionVisualState({ stage: 1, targets: [], alarmT: 0, overrun: true }), 'emergency');
+assert.match(gameSource, /function updateIncursionReactions\(/);
+assert.match(gameSource, /sfx\.building\(state\)/);
+console.log('p87: estados visuais e feedback sonoro do prédio OK');
 
 // ---- p25: marcadores 3D do drone ----
 {

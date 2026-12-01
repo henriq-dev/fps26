@@ -90,6 +90,13 @@ Arena.createAudio = getVolume => {
     combo(n) { playTone(500 + n * 120, 900 + n * 160, 0.1, 0.12, 'triangle'); },                       // sobe de tom a cada nível do combo
     boss()   { playTone(90, 45, 0.5, 0.5, 'sawtooth'); playNoise(0.4, 600, 0.5); },    // rugido do chefe ao mudar de fase
     objective(){ playTone(660, 990, 0.16, 0.22, 'triangle'); playTone(880, 1320, 0.2, 0.18, 'sine', 0.1); },
+    // P87: transições visuais do prédio; uma chamada por mudança de estado, nunca por frame.
+    building(state){
+      if (state === 'alarm' || state === 'emergency') { playTone(180, 90, 0.24, 0.18, 'sawtooth'); playTone(520, 260, 0.12, 0.1, 'square', 0.16); }
+      else if (state === 'overload') { playTone(260, 80, 0.28, 0.2, 'square'); playNoise(0.08, 2800, 0.12, 0, 'highpass'); }
+      else if (state === 'alert') playTone(440, 660, 0.12, 0.12, 'triangle');
+      else if (state === 'unlocked') playTone(520, 880, 0.16, 0.14, 'sine');
+    },
     // CYBERDECK: cliques de teclado, confirmação, erro, varredura, interferência e boot (tudo sintetizado)
     deckKey(){ playTone(1500 + Math.random() * 500, 900, 0.03, 0.05, 'square'); },
     deckEnter(){ playTone(520, 420, 0.06, 0.1, 'square'); },
