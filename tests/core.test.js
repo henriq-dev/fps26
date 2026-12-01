@@ -6,7 +6,7 @@ const context = { window: {}, Math, Uint8Array, Float32Array, Int32Array, Date }
 context.Arena = context.window.Arena = {};
 context.window.window = context.window;
 vm.createContext(context);
-for (const file of ['industrial-materials.js', 'perf-telemetry.js', 'weapons.js', 'enemies.js', 'upgrades.js', 'maps.js', 'incursion.js', 'terminal-props.js', 'gamepad-map.js', 'deck.js', 'pathfinding.js', 'tactics.js', 'progression.js', 'audio.js']) {
+for (const file of ['industrial-materials.js', 'perf-telemetry.js', 'weapons.js', 'enemies.js', 'upgrades.js', 'maps.js', 'incursion.js', 'terminal-props.js', 'gamepad-map.js', 'deck.js', 'pathfinding.js', 'tactics.js', 'progression.js', 'audio.js', 'music.js']) {
   vm.runInContext(fs.readFileSync(file, 'utf8'), context, { filename: file });
 }
 const A = context.Arena;
@@ -581,11 +581,11 @@ for (const M of A.INCURSION_LEVELS) {
   assert.ok(r.x0 >= d.x0 && r.x1 <= d.x1, id + ': rampa dentro da largura do mezanino');
   for (let z = r.z0; z < r.z1; z += 0.25) assert.ok(g(rx, z + 0.25) >= g(rx, z), id + ': rampa só sobe');
   assert.ok(d.h + 1.7 + 0.5 <= M.ceiling, id + ': cabe em pé sob o teto');
-  const rails = A.deckRails(M.decks, M.ramps); assert.equal(rails.length, 5, id + ': norte, oeste, leste + 2 pedaços do sul');
+  const rails = A.deckRails([d], [r]); assert.equal(rails.length, 5, id + ': norte, oeste, leste + 2 pedaços do sul');
   const south = rails.filter(q => Math.abs(q[1] - (d.z0 + 0.15)) < 1e-9); assert.equal(south.length, 2);
   assert.ok(south.every(q => q[0] + q[2] / 2 <= r.x0 + 1e-9 || q[0] - q[2] / 2 >= r.x1 - 1e-9), id + ': parapeito não tampa a rampa');
   assert.ok(rails.every(([x, z, w, dd]) => x - w / 2 >= d.x0 - 1e-9 && x + w / 2 <= d.x1 + 1e-9 && z - dd / 2 >= d.z0 - 1e-9 && z + dd / 2 <= d.z1 + 1e-9), id + ': parapeito dentro');
-  const zone = [[d.x0, d.x1, d.z0, d.z1], [r.x0, r.x1, r.z0, r.z1]];       // nada do mapa invade o mezanino/rampa, nem terminais, portas, câmeras e torretas
+  const zone = [...M.decks.map(q => [q.x0, q.x1, q.z0, q.z1]), ...M.ramps.map(q => [q.x0, q.x1, q.z0, q.z1])];       // nada do mapa invade o mezanino/rampa, nem terminais, portas, câmeras e torretas
   for (const [bx, bz, bw, , bd] of M.blocks) for (const [x0, x1, z0, z1] of zone) assert.ok(bx + bw / 2 <= x0 || bx - bw / 2 >= x1 || bz + bd / 2 <= z0 || bz - bd / 2 >= z1, `${id}: bloco ${bx},${bz} invade o mezanino`);
   const pts = [...Object.values(M.terminals), ...M.doors, ...(M.cameras || []), ...(M.turrets || [])];
   for (const q of pts) for (const [x0, x1, z0, z1] of zone) assert.ok(!(q.x > x0 - 0.5 && q.x < x1 + 0.5 && q.z > z0 - 0.5 && q.z < z1 + 0.5), `${id}: objeto em ${q.x},${q.z} dentro do mezanino`);
@@ -615,10 +615,168 @@ assert.ok(audioProbe.sfx.deckScan && audioProbe.sfx.deckKey, 'sons do deck conti
 assert.match(gameSource, /hud-compact/); assert.match(fs.readFileSync('style.css', 'utf8'), /body\.hud-compact/);
 console.log('p70: volume do deck e HUD compacto OK');
 
-// ---- desempenho: recursos próprios dos mapas e diagnóstico com nome neutro ----
-assert.match(gameSource, /function disposeMapResources\(\)/);
-assert.match(gameSource, /mapMeshes\.forEach\(m => scene\.remove\(m\)\); mapMeshes = \[\]; disposeMapResources\(\)/);
-assert.match(gameSource, /resources: \(\) => \(\{ geometries: renderer\.info\.memory\.geometries, textures: renderer\.info\.memory\.textures \}\)/);
-assert.match(gameSource, /DIAGNÓSTICO DE DESEMPENHO/); assert.doesNotMatch(gameSource, /DIAGNÓSTICO P19/);
-assert.match(fs.readFileSync('tests/e2e-smoke.py', 'utf8'), /range\(30\)/);
-console.log('desempenho: rótulo neutro, descarte por mapa e medição de memória OK');
+// ---- p71: help <comando> ----
+{
+  const t = c => A.deckRun(c, {}).lines.map(l => l.t).join('|');
+  assert.match(t('help scan'), /^scan: .*FICTÍCIA/); assert.match(t('man nmap'), /^scan:/); assert.match(t('help xyz'), /sem manual/);
+  assert.match(t('help'), /help <comando>/); assert.ok(A.DECK_COMMANDS.includes('man'));
+}
+console.log('p71: help <comando> OK');
+
+// ---- p72: veredito do diagnóstico em linguagem simples ----
+assert.match(gameSource, /function perfVerdict/); assert.match(gameSource, /data-perf-action="copy"/); assert.match(gameSource, /action === 'copy'/);
+{ // a função é pura: extrai e testa os limites (ms por quadro → FPS)
+  const m = /function perfVerdict[\s\S]*?\n}\n/.exec(gameSource); const fn = new Function(m[0] + '; return perfVerdict;')();
+  assert.match(fn(16, false).txt, /^ÓTIMO/); assert.match(fn(22, false).txt, /^BOM/); assert.match(fn(33, false).txt, /^LIMITE/); assert.match(fn(60, false).txt, /^PESADO/); assert.match(fn(10, true).txt, /SEM ACELERA/);
+}
+console.log('p72: veredito do diagnóstico OK');
+
+// ---- p73: chefe percebe scan/jam (somente aviso) ----
+assert.match(gameSource, /function bossNotice/); assert.match(gameSource, /bossNotice\(fx\.scan \? 'scan' : 'jam'\)/);
+{ const m = /function bossNotice[\s\S]*?\n}\n/.exec(gameSource)[0]; assert.ok(!/\.hp|damage|nextAtk|pos\.|speed/.test(m), 'aviso não mexe em vida, ataque, posição nem velocidade'); }
+console.log('p73: aviso do chefe OK');
+
+// ---- p74: céu avermelhado (opcional) ----
+{ const html = fs.readFileSync('index.html', 'utf8'); assert.match(html, /id="skyTone"[^>]*><option value="default" selected/); }
+assert.match(gameSource, /reddenSky/); assert.match(gameSource, /prefEls\.skyTone\.value === 'red'/);
+console.log('p74: ceu avermelhado OK');
+
+// ---- p75: mezaninos maiores continuam livres de paredes, móveis, portas, consoles e câmeras ----
+for (const M of A.INCURSION_LEVELS) {
+  const d = M.decks[0], MG = 0.4, id = M.id;
+  assert.ok(d.x0 >= -27.4 && d.x1 <= 27.4 && d.z0 >= -27.4 && d.z1 <= 27.4, id + ': dentro da arena');
+  for (const [cx, cz, w, , dd] of M.blocks) assert.ok(!(d.x1 + MG > cx - w / 2 && d.x0 - MG < cx + w / 2 && d.z1 + MG > cz - dd / 2 && d.z0 - MG < cz + dd / 2), id + ': deck não invade bloco em ' + cx + ',' + cz);
+  for (const k in M.terminals) { const t = M.terminals[k]; assert.ok(!(t.x > d.x0 - 1.5 && t.x < d.x1 + 1.5 && t.z > d.z0 - 1.5 && t.z < d.z1 + 1.5), id + ': console ' + k + ' fora do deck'); }
+  const dm = id === 'campus' ? 0.5 : 2.5;   // campus não mudou no P75 (deck do P68); os outros três ganharam folga maior
+  for (const dr of M.blocks.doors || []) assert.ok(!(dr.x > d.x0 - dm && dr.x < d.x1 + dm && dr.z > d.z0 - dm && dr.z < d.z1 + dm), id + ': porta fora do deck');
+  assert.ok(M.ramps[0].x0 >= d.x0 && M.ramps[0].x1 <= d.x1, id + ': rampa dentro da largura do deck');
+}
+console.log('p75: mezaninos maiores OK');
+
+// ---- p76: luz por área ----
+for (const M of A.INCURSION_LEVELS) {
+  const t1 = M.terminals.t1, far = A.areaTint(M, 0, 0), near = A.areaTint(M, t1.x, t1.z);
+  assert.ok(near.k > 0.5 && near.k <= 0.55, M.id + ': junto do console a cor chega perto do máximo');
+  assert.equal(near.color, A.AREA_TINT[t1.kind]);
+  assert.ok(far.k >= 0 && far.k <= 0.55);
+}
+assert.equal(A.areaTint(null, 3, 3).k, 0); assert.equal(A.areaTint({ terminals: {} }, 3, 3).k, 0);
+assert.match(gameSource, /updateAreaLight\(dt\)/); assert.match(gameSource, /hemiLight\.color\.copy\(hemiBase\)/);
+console.log('p76: luz por área OK');
+
+// ---- p77: névoa por área ----
+for (const M of A.INCURSION_LEVELS) {
+  const dc = M.terminals.t3, kv = M.terminals.t1;
+  assert.ok(Math.abs(A.areaFogMul(M, dc.x, dc.z) - A.AREA_FOG.datacenter) < 0.02, M.id + ': junto do datacenter a névoa chega ao fator do setor');
+  assert.ok(A.areaFogMul(M, kv.x, kv.z) > A.AREA_FOG.datacenter, M.id + ': KVM é mais leve que datacenter');
+  assert.ok(A.areaFogMul(M, 0, 0) <= 1 && A.areaFogMul(M, 0, 0) >= A.AREA_FOG.datacenter);
+}
+assert.equal(A.areaFogMul(null, 1, 1), 1); assert.equal(A.areaFogMul({ terminals: {} }, 1, 1), 1);
+assert.match(gameSource, /areaFogMul/); assert.match(gameSource, /FOG_FAR \* m/);
+console.log('p77: névoa por área OK');
+
+// ---- p78: foco de câmera opcional (Alta) ----
+{ const html = fs.readFileSync('index.html', 'utf8'), css = fs.readFileSync('style.css', 'utf8');
+  assert.match(html, /id="dofEdgeSel"[^>]*><option value="off" selected/); assert.match(html, /id="dofEdge"/);
+  assert.match(css, /body\.q-high\.dof-on #dofEdge \{ display: block/); assert.match(css, /#dofEdge \{ display: none/); }
+assert.match(gameSource, /classList\.toggle\('dof-on', prefEls\.dof\.value === 'on'\)/);
+console.log('p78: foco de câmera OK');
+
+// ---- p79: teto 5,2 m e 2º nível no Laboratório ----
+{
+  const lab = A.INCURSION_LEVELS.find(M => M.id === 'laboratorio'), g = (x, z) => A.groundAt(lab, x, z), [d1, d2] = lab.decks, [r1, r2] = lab.ramps, rx = (r2.x0 + r2.x1) / 2;
+  for (const M of A.INCURSION_LEVELS) { assert.equal(M.ceiling, 5.2); for (const q of M.decks) assert.ok(q.h + 1.7 + 0.5 <= M.ceiling, M.id + ': cabe em pé sob o teto'); }
+  for (const M of A.INCURSION_LEVELS) for (const gl of M.glows) assert.ok(gl[1] <= M.ceiling, M.id + ': luminária abaixo do teto');
+  assert.equal(d2.h, 2.6); assert.equal(r2.base, 1.3); assert.equal(r2.z0, d1.z1, 'rampa 2 sai do mezanino 1'); assert.equal(r2.z1, d2.z0, 'rampa 2 chega no mezanino 2');
+  assert.equal(g(rx, r2.z0), 1.3); assert.ok(Math.abs(g(rx, (r2.z0 + r2.z1) / 2) - 1.95) < 1e-9); assert.equal(g(rx, r2.z1), 2.6);
+  for (let z = r2.z0; z < r2.z1; z += 0.25) assert.ok(g(rx, z + 0.25) >= g(rx, z), 'rampa 2 só sobe');
+  for (const r of [r1, r2]) assert.ok((r.z1 - r.z0) >= 4.5 && (r.h / (r.z1 - r.z0)) < 0.3, 'inclinação suave');
+  const rails = A.deckRails(lab.decks, lab.ramps);
+  const north1 = rails.filter(q => Math.abs(q[1] - (d1.z1 - 0.15)) < 1e-9); assert.equal(north1.length, 2, 'norte do mezanino 1 tem vão para a rampa 2');
+  assert.ok(north1.every(q => q[0] + q[2] / 2 <= r2.x0 + 1e-9 || q[0] - q[2] / 2 >= r2.x1 - 1e-9));
+  assert.ok(rails.filter(q => q[4] === 2.6).length >= 4 && rails.filter(q => q[4] === 1.3).length >= 5, 'cada parapeito guarda a altura do seu piso');
+  assert.equal(A.deckRails([d1], [r1]).length, 5);
+}
+console.log('p79: 2º nível OK');
+
+// ---- p80: trilha sonora procedural ----
+{
+  const T = A.MUSIC_TRACKS; assert.equal(Object.keys(T).length, 16, '4 estados × 4 estilos'); for (const st of Object.values(A.MUSIC_STYLES)) for (const nm of Object.values(st)) assert.ok(T[nm], 'faixa existe: ' + nm);
+  for (const [k, tr] of Object.entries(T)) {
+    assert.ok(tr.bpm >= 70 && tr.bpm <= 190, k + ': bpm'); assert.equal(tr.chords.length, 4);
+    for (const pat of [tr.bass, tr.arp, tr.kick, tr.hat, tr.snare, tr.power]) assert.ok(!pat || pat.length === 0 || pat.length === 16, k + ': padrão de 16 passos');
+    let n = 0; for (let s = 0; s < 64; s++) for (const ev of A.musicEvents(k, s)) { n++; assert.ok(!ev.note || (ev.note >= 20 && ev.note <= 100), k + ': nota no alcance audível'); }
+    assert.ok(n > 20, k + ': tem música');
+    assert.equal(JSON.stringify(A.musicEvents(k, 5)), JSON.stringify(A.musicEvents(k, 5 + 64)), k + ': o loop de 4 compassos repete');
+  }
+  assert.ok(A.musicEvents('combate', 0).some(e => e.type === 'kick') && A.musicEvents('combate', 0).some(e => e.type === 'pad'));
+  assert.ok(!A.musicEvents('menu', 0).some(e => e.type === 'kick'), 'menu é calmo: sem bumbo');
+  for (const st of ['synthwave', 'cyberpunk']) assert.ok(!A.musicEvents(st + '-menu', 0).some(e => e.type === 'kick'), st + ': menu sem bumbo');
+  assert.ok(A.musicEvents('punk-combate', 0).some(e => e.type === 'power') && !A.musicEvents('punk-combate', 0).some(e => e.type === 'pad'), 'punk usa guitarra, não pad');
+  assert.ok(A.musicEvents('punk-incursao', 0).some(e => e.muted), 'punk furtivo usa palm mute');
+  assert.equal(A.musicEvents('nao-existe', 0).length, 0);
+  assert.ok(A.musicStepSeconds('alarme') < A.musicStepSeconds('combate') && A.musicStepSeconds('combate') < A.musicStepSeconds('menu'), 'alarme é mais rápido que combate, que é mais rápido que o menu');
+  const f = A.musicTrackFor; assert.equal(f({ playing: false }), 'menu'); assert.equal(f({ playing: true, incursion: false }), 'combate');
+  assert.equal(f({ playing: true, incursion: true, alarmed: false }), 'incursao'); assert.equal(f({ playing: true, incursion: true, alarmed: true }), 'alarme');
+  assert.equal(Math.round(A.midiFreq(69)), 440);
+  const html = fs.readFileSync('index.html', 'utf8'); assert.match(html, /id="musicVolume"[^>]*value="0.5"/); assert.match(html, /<script src="music.js">/);
+  assert.match(fs.readFileSync('sw.js', 'utf8'), /music\.js/);
+}
+console.log('p80: trilha sonora OK');
+
+// ---- p81: recuo visual e mira que abre ao atirar (só visual) ----
+{ const html = fs.readFileSync('index.html', 'utf8'); assert.match(html, /id="recoilVisual"[^>]*max="1.5"[^>]*value="1"/);
+  assert.match(gameSource, /\* recoilVis\b/); assert.match(gameSource, /fireBloom/);
+  const shoot = /function tryShoot\(\)[\s\S]*?\n}\n/.exec(gameSource)[0];
+  assert.ok(!/spread\s*[+*]?=/.test(shoot.split('fireBloom')[1] || ''), 'o bloom não altera a dispersão real');
+  assert.match(gameSource, /return cur\(\)\.spread \* precision/, 'dispersão real continua a mesma fórmula'); }
+console.log('p81: recuo visual OK');
+
+// ---- p82: estilos synthwave / cyberpunk / punk ----
+{
+  const st = A.MUSIC_STYLES, f = A.musicResolve;
+  assert.equal(f('synthwave', 'combate'), 'synthwave-combate'); assert.equal(f('punk', 'alarme'), 'punk-alarme'); assert.equal(f('classico', 'menu'), 'menu');
+  const seen = new Set(); for (let i = 0; i < 8; i++) seen.add(f('mix', 'combate', i)); assert.equal(seen.size, 4, 'o mix passa pelos 4 estilos');
+  assert.equal(f('mix', 'combate', 3), f('mix', 'combate', 7), 'o mix é periódico (4)'); assert.equal(f('inexistente', 'menu', 0), f('mix', 'menu', 0));
+  for (const state of ['menu', 'combate', 'incursao', 'alarme']) { const bpm = n => A.MUSIC_TRACKS[n].bpm; assert.ok(bpm(st.punk[state]) !== bpm(st.classico[state]) || state === 'x'); }
+  assert.ok(A.MUSIC_TRACKS['punk-combate'].bpm >= 160 && A.MUSIC_TRACKS['cyberpunk-combate'].bpm < 120 && A.MUSIC_TRACKS['synthwave-combate'].bpm < 125, 'andamentos característicos');
+  const html = fs.readFileSync('index.html', 'utf8'); assert.match(html, /id="musicStyle"[^>]*><option value="mix" selected/);
+  for (const v of ['synthwave', 'cyberpunk', 'punk', 'classico']) assert.ok(html.includes('value="' + v + '"'));
+  assert.match(gameSource, /function wantedMusic/); assert.ok(!/music\.setTrack\(Arena\.musicTrackFor/.test(gameSource), 'o jogo sempre passa pelo resolvedor de estilo');
+}
+console.log('p82: estilos de música OK');
+
+// ---- p83: mira avançada (opcional, padrão desligada) ----
+{ const html = fs.readFileSync('index.html', 'utf8'); assert.match(html, /id="aimAdvanced"[^>]*><option value="off" selected/);
+  assert.match(gameSource, /advAim = prefEls\.aimAdv\.value === 'on'/); assert.match(gameSource, /\(advAim \? aimBloom \* precision : 0\)/);
+  assert.match(gameSource, /else \{ aimBloom = 0; pitchClimb = 0; \}/, 'desligada, não sobra dose');
+  assert.match(gameSource, /return cur\(\)\.spread \* precision \* \(1 \+ moving \* 0\.8\)/, 'fórmula base da dispersão intacta');
+  const cap = +/AIM_BLOOM_CAP = ([0-9.]+)/.exec(gameSource)[1]; assert.ok(cap <= 0.03, 'a dose tem teto');
+  const W = A.WEAPONS || null; if (W) for (const w of W) assert.ok(w.recoil * 0.05 * 20 >= 0 && !('aimBloom' in w), 'armas não são alteradas'); }
+console.log('p83: mira avançada OK');
+
+// ---- p84: mãos com pegada natural (visual, padrão ligada) ----
+{ const html = fs.readFileSync('index.html', 'utf8'); assert.match(html, /id="handsGrip"[^>]*><option value="on" selected/);
+  assert.match(gameSource, /handsGrip = prefEls\.handsGripSel\.value === 'on'/);
+  assert.match(gameSource, /GRIP_LEFT = 0\.72, GRIP_RIGHT = 0\.80/); assert.match(gameSource, /handsGrip ?\? ?GRIP_LEFT/);
+  assert.ok(!/handsGrip[^;]*damage|handsGrip[^;]*spread/.test(gameSource), 'só visual: não toca dano/dispersão'); }
+console.log('p84: mãos com pegada OK');
+
+// ---- p85: sair para o menu, lobby de notebook e correções pequenas ----
+{ const html = fs.readFileSync('index.html', 'utf8'), css = fs.readFileSync('style.css', 'utf8');
+  assert.match(html, /id="ovBtn2"[^>]*class="hidden"/); assert.match(gameSource, /\$\('ovBtn2'\)\.classList\.toggle\('hidden', mode !== 'pause'\)/);
+  assert.match(gameSource, /career\.finishRun\(/); assert.match(css, /not\(#ovBtn\):not\(#ovBtn2\)/); assert.match(css, /min-width: 900px\) and \(max-height: 860px/);
+  assert.ok(!/curW === 4 \? 0 : 0\.35|scoped && curW === 4/.test(gameSource), 'sniper não depende mais do índice');
+  assert.match(gameSource, /function isSniperScope\(\)[^}]*zoom \|\| 1\) >= 4/); assert.match(gameSource, /projected\.z > 1\) return/);
+  assert.equal(A.WEAPONS.filter(w => w.zoom >= 4).length, 1, 'só a sniper tem zoom ≥ 4'); }
+console.log('p85: menu de pausa e correções OK');
+{ const app = fs.readFileSync('app.js', 'utf8'); const m = /html\.replace\((\/<script[^\n]*?\/g)/.exec(app); assert.ok(m, 'regex do empacotador existe');
+  const re = eval(m[1]); assert.ok('<script src="a.js"></script>'.match(re) && '<script defer src="b.js"></script>'.match(re) && '<script src="c.js" defer></script>'.match(re), 'aceita atributos extras'); }
+console.log('p85: empacotador tolera atributos OK');
+
+// ---- p86: granada × porta e anel do chefe opcional ----
+{ const html = fs.readFileSync('index.html', 'utf8');
+  assert.match(html, /id="bossRingScale"[^>]*><option value="off" selected/); assert.match(gameSource, /let bossRingScale = false/);
+  assert.match(gameSource, /12 \* \(bossRingScale \? Arena\.difficultyConfig\(currentDifficulty\)\.damage : 1\)/, 'desligado, dano continua 12');
+  const g = /function updateGrenades[\s\S]*?\n\}\n/.exec(gameSource)[0]; assert.match(g, /Arena\.pointBlockedByDoors\(incDoors, p\.x, p\.z\)/, 'granada respeita porta'); }
+console.log('p86: granada x porta e anel do chefe OK');

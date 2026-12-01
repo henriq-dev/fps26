@@ -1,36 +1,238 @@
-# Relatório atual — Arena FPS v8 · Pacote P71
+# Relatório atual — Arena FPS v8 · Pacote P83
 
-**Base de integração:** P53 + diagnóstico de instalação. **Última atualização:** pacote P71 em 24/11/2026.  
+**Base de integração:** P53 + diagnóstico de instalação. **Última atualização:** pacote P54 em 22/11/2026.  
 **Projeto:** Arena FPS — Three.js r128, scripts clássicos, namespace `Arena`.
 
-## Pacote 71 — Recursos de mapa e estabilidade de memória (24/11/2026)
+## Pacote 86 — Granada × porta e anel do chefe opcional (27/11/2026)
 
-O P70 removia do `scene` os objetos do mapa anterior, mas não descartava algumas geometrias e materiais criados exclusivamente para portas, placas, mezaninos e poças. O renderer mantinha recursos WebGL sem referência lógica após as trocas. P71 registra esses recursos temporários como pertencentes ao mapa e executa `dispose()` ao desmontá-lo; geometrias/materiais compartilhados e caches de textura são preservados, e os terminais continuam usando o descarte próprio. Não houve mudança em armas, dano, IA, colisões, navegação ou balanceamento.
+**Ordem (Fácil → Difícil)**
+1. Fácil — `updateGrenades` passa a checar `Arena.pointBlockedByDoors`: a granada explode na porta fechada, como já faziam os tiros.
+2. Médio — opção "Anel do chefe segue a dificuldade" (padrão: Não). Ligada, o dano do anel (12) é multiplicado pelo fator da dificuldade, como o tiro normal do chefe.
 
-Também foi corrigido o rótulo antigo `P19` para **DIAGNÓSTICO DE DESEMPENHO** no painel e na tela de início. A resolução adaptativa, as faíscas adaptativas e as simplificações da qualidade Média já existiam no P70; foram auditadas e mantidas sem duplicação nem mudança de comportamento.
+**Conceitos praticados:** reaproveitar função de colisão já testada, flag de preferência opcional, teste por regex.
 
-| Ensaio Chromium/SwiftShader | Geometrias | Texturas | Resultado |
-|---|---:|---:|---|
-| P70 original, baseline e retorno ao mapa 1 após 30 trocas | 706 → 1206 (+500) | 77 → 77 (+0) | crescimento de geometrias detectado |
-| P71, baseline e retorno ao mapa 1 após 30 trocas | 122 → 122 (+0) | 77 → 77 (+0) | estável |
+**Justificativa:** a granada era bug (regra sua: nada atravessa porta fechada). O anel muda balanceamento, então ficou desligado por padrão: o jogo continua idêntico ao P85 até você ligar.
 
-O teste automatizado percorre as sete arenas disponíveis no seletor interno (Hangar, Pátio, Fábrica, Complexo, Refinaria, Laboratório e Campus), em qualidade Alta. Após duas passadas de aquecimento, captura um baseline separado por mapa; depois de 30 trocas compara cada retorno com o baseline da própria arena, evitando que mapas de tamanhos diferentes escondam crescimento. O custo inicial difere porque P71 descarta recursos temporários. `renderer.info.memory` mede recursos do renderer, **não** tempo de GPU nem FPS. Um benchmark de frametime foi coletado no Chromium/SwiftShader e está registrado abaixo; a validação em GPU real e celular físico continua pendente.
+**Limite:** a granada × porta foi verificada por teste de código, não jogando na Incursão; vale conferir no playtest.
 
-### Frametime P71 em software (24/11/2026)
+## Pacote 85 — Sair para o menu, notebook e correções (27/11/2026)
 
-Cenário fixo do Hangar, 12 inimigos, qualidade Média, 1280 × 720, pixel ratio 1, flags padrão, Chromium headless/SwiftShader. Coleta por 60 s: 463 amostras; as estatísticas estáveis abaixo descartam os primeiros 3 s (21 amostras). Sem erros JavaScript.
+**Ordem (Fácil → Difícil)**
+1. Fácil — lobby compacto em telas de notebook (media query de altura); número de dano com clip de câmera.
+2. Médio — sniper por `zoom >= 4`; regex do empacotador tolera atributos extras.
+3. Difícil — botão "SAIR PARA O MENU" na pausa: encerra a partida como abandono (salva recorde/conquistas), zera estado e volta ao início.
 
-| Métrica (após aquecimento) | Resultado |
-|---|---:|
-| Intervalo RAF médio / p50 / p95 / p99 / máximo | 132,5 / 133,3 / 150,0 / 166,7 / 800,0 ms |
-| FPS equivalente ao p50 de RAF | ~7,5 |
-| Quadros com intervalo RAF acima de 50 ms | 100% |
-| CPU `update` média / p95 / p99 / máximo | 1,14 / 1,6 / 4,1 / 9,1 ms |
-| CPU `render-submit` média / p95 / p99 / máximo | 2,99 / 3,8 / 8,2 / 10,9 ms |
+**Conceitos praticados:** media queries, regex, estado do jogo (`alive/started/locked`), refatoração de índice fixo para dado da arma.
 
-O renderer identificado foi ANGLE/Vulkan com **SwiftShader (software)**. Assim, os ~7,5 FPS equivalentes descrevem somente este ambiente, não o FPS esperado no aparelho do jogador. O intervalo RAF está alto enquanto os trechos medidos de JavaScript são baixos; sem GPU física e sem timer de conclusão da GPU, não se deve atribuir esse intervalo a um gargalo específico do jogo ou extrapolá-lo para hardware real. CSV bruto e resumo JSON estão em `benchmarks/frametime-p71/`.
+**Justificativa:** nada muda dano, IA ou balanceamento. Itens que mudam o jogo ficaram em `LISTA-KIMI.md` aguardando decisão.
 
-**Validação P71:** `./test.sh` passou (testes de núcleo, sintaxe e Chromium); 30 trocas, crescimento zero de geometrias/texturas, nenhum erro JS. Benchmark opt-in `?perf=1`: 463 amostras no cenário fixo, sem erros JS; ver a tabela e os dados brutos acima.
+## Pacote 84 — Mãos com pegada natural (26/11/2026)
+
+**Ordem (Fácil → Difícil)**
+1. Fácil — opção "Mãos: pegada natural" (Sim/Não) nas configurações, salva nas preferências.
+2. Médio — dedos curvados em torno do cabo/guarda (esquerda 0,72; direita 0,80), indicador fora do gatilho em repouso e no gatilho ao atirar, polegar cruzado.
+3. Difícil — animação: a mão reage ao tiro (aperto + recuo), solta a arma ao recarregar e volta à pegada depois.
+
+**Conceitos praticados:** curl de articulações (grupos proximal/distal), interpolação com easing, preferências persistidas, teste por regex no código-fonte.
+
+**Justificativa:** só visual; dano, dispersão e recuo real não mudam. "Não (como antes)" restaura o comportamento anterior.
+
+**Limite honesto:** a diferença é sutil no preview (o HUD cobre parte das mãos). O formato "blocudo" da luva (item 2 do seu pedido) NÃO foi alterado: precisa da sua escolha de arma-teste.
+
+## Pacote 83 — Mira avançada: dose de recuo e recuperação (26/11/2026)
+
+Opção **"Mira avançada" nos Ajustes, DESLIGADA por padrão**. Desligada, o jogo é idêntico ao P82 (confirmado nas medições). Ligada, muda como as armas acertam em rajada — por isso ficou como opção. Dano, cadência, munição e IA não mudam.
+
+| Nível | Atividade | Conceito | Justificativa |
+|---|---|---|---|
+| Fácil | Seletor "Mira avançada" (Não/Sim) | `<select>` em `prefEls` | você liga e compara quando quiser |
+| Médio | Dose de imprecisão `aimBloom`: cada tiro soma `recoil × 0,05`, teto 0,03; decai em ~0,4 s | acúmulo + decaimento exponencial por `dt` | segurar o gatilho abre a mira; soltar fecha |
+| Médio | `currentSpread()` soma a dose × precisão (mirando conta 35%; sniper com luneta = 0) | fórmula base preservada, termo extra | a mira da tela já usa `currentSpread`, então abre sozinha e mostra o valor real |
+| Difícil | Subida da mira `pitchClimb`: cada tiro sobe um pouco mais que antes | variável de "dívida" de recuo | guarda quanto subiu por causa do recuo |
+| Difícil | Recuperação: 0,12 s após o último tiro a mira desce a 0,3 rad/s até quitar a dívida | `min(dívida, dt·velocidade)` | desce só o que o recuo subiu, nunca o que **você** moveu com o mouse |
+
+**Medido no jogo (10 tiros seguidos, parado):**
+
+| Arma | Dispersão (desligada) | Dispersão (ligada) | Depois de 2 s | Mira subiu (ligada) | Ficou depois |
+|---|---|---|---|---|---|
+| Pistola | 0,004 → 0,004 | 0,004 → 0,009 | 0,004 | 1,5° | 0 |
+| Fuzil | 0,012 → 0,012 | 0,012 → 0,016 | 0,012 | 2,0° | 0 |
+| Metralhadora | 0,040 → 0,040 | 0,040 → 0,043 | 0,040 | 0,8° | 0 |
+| Escopeta | 0,075 → 0,075 | 0,075 → 0,090 | 0,075 | 6,4° | 0 |
+
+(Desligada, a mira também **não** voltava: ficava 1,0°/0,9°/0,5°/3,1° acima. Ligada, volta.) A metralhadora quase não muda porque já é imprecisa por natureza.
+**Ajustável:** as constantes `AIM_*` no topo do bloco do P83.
+**Testes:** bloco p83 (opção desligada por padrão, fórmula base intacta, teto da dose, sem dose quando desligada) + `./test.sh` verde; 0 erros de JS.
+
+## Pacote 82 — Mais músicas: synthwave, cyberpunk e punk cibernético (26/11/2026)
+
+Revisão da trilha do P80 + 12 faixas novas (todas originais e geradas pelo navegador). Agora são **16 faixas**: 4 estilos × 4 estados (menu, combate, incursão, alarme).
+
+| Nível | Atividade | Conceito | Justificativa |
+|---|---|---|---|
+| Fácil | Estilos como dados: `Arena.MUSIC_STYLES` liga cada estado a uma faixa | tabela de consulta | trocar de estilo não mexe na lógica do jogo |
+| Fácil | Seletor "Estilo da música" nos Ajustes: Misturado (padrão), Synthwave retrô, Cyberpunk, Punk cibernético, Original | `<select>` em `prefEls` | você escolhe; o padrão varia sozinho |
+| Médio | `Arena.musicResolve(estilo, estado, semente)`: no "Misturado" a semente avança a cada mudança de estado | função pura + módulo 4 | cada fase/alarme pode soar de um jeito |
+| Médio | 12 partituras novas: synthwave (96–150 bpm, arpejo sobe-e-desce, baixo "oitava saltitante"), cyberpunk (84–144 bpm, Fá menor, hats em 16ths), punk (100–184 bpm, power chords, caixa no 2 e 4) | dados de partitura | cada estilo tem andamento e padrões próprios |
+| Médio | Voz nova `power`: guitarra distorcida (6 serras → saturador `tanh` → filtro) com **palm mute** nas faixas furtivas | `WaveShaper` | som de guitarra sem arquivo de áudio |
+| Médio | Eco "de fita" nos arpejos (atraso de 3 passos com realimentação 36%) | `DelayNode` + feedback | marca do synthwave; também aplicado ao menu e à incursão originais |
+
+**Bug que achei e corrigi na revisão:** todo `GainNode` nasce com ganho 1 e só passa a seguir o envelope no instante da nota. Como o saturador tem um pequeno nível DC, cada nota "vazava" ruído antes de tocar e, somado, as faixas punk saíam 6× mais altas (RMS 0,65). Agora o ganho nasce em 0 e a curva do saturador é simétrica (257 pontos). Isso também evita "estalos" nas faixas antigas.
+**Medição final (todas as 16):** picos entre 0,22 e 0,79 (sem estouro).
+**Testes:** bloco p82 (16 faixas existem, `mix` passa pelos 4 estilos, punk usa guitarra e não pad, palm mute na incursão punk, andamentos característicos) + `./test.sh` verde. Chromium: trocar o estilo mudou a faixa ao vivo (`punk-combate` ↔ `synthwave-combate`), 0 erros de JS.
+
+## Pacote 81 — Recuo visual e mira que abre ao atirar (26/11/2026)
+
+Primeiro item da lista da auditoria de mira. **Só visual**: dispersão real, dano, cadência e recuo da mira (pitch/yaw) não mudam.
+
+| Nível | Atividade | Conceito | Justificativa |
+|---|---|---|---|
+| Fácil | Controle "Recuo visual da arma" (0–150%, padrão 100%) nos Ajustes | `range` em `prefEls` | com 100% o jogo fica idêntico ao P80 |
+| Médio | `recoilVis` multiplica o coice na tela (`kick`, `viewKick`, `viewPitch`, `viewRoll`) | fator de escala aplicado só na pose da arma | 0% = arma parada; 150% = coice mais forte |
+| Médio | `fireBloom`: a mira abre alguns pixels a cada tiro e fecha rápido | acumula no tiro, decai com `dt * 9` | você vê a "dose" de rajada sem mudar a precisão real |
+
+**Medido no jogo (fuzil, 4 tiros):** com 100% a mira foi de 7,7 → 10,9 px e voltou a 8,1 em 1,5 s; com 0% ficou em 7,7 (sem abrir); com 150% a rotação da arma subiu de 0,035 para 0,055. A dispersão real ficou em 0,012 nos três casos.
+**Não feito (precisa da sua aprovação, muda o jogo):** dose de recuo real (acumula imprecisão e subida da mira) e recuperação da mira. Entraria como "Mira avançada: Não/Sim", desligada por padrão.
+**Testes:** bloco p81 + `./test.sh` verde; 0 erros de JS.
+
+## Pacote 80 — Trilha sonora original (25/11/2026)
+
+4 faixas **originais**, geradas pelo próprio navegador com Web Audio (nenhum arquivo de áudio, nenhuma biblioteca, nenhuma música de terceiros — então sem problema de direitos autorais e o PWA continua leve).
+
+| Nível | Atividade | Conceito | Justificativa |
+|---|---|---|---|
+| Fácil | Controle "Música (trilha sonora)" nos Ajustes (0–1, padrão 0,5; 0 = desligada) | `<input type=range>` em `prefEls` | salva sozinho como as outras opções |
+| Fácil | Partitura como dados: `Arena.MUSIC_TRACKS` (bpm, acordes, padrões de 16 passos) | dados separados da lógica | dá para criar/alterar faixa mexendo só na tabela |
+| Médio | `Arena.musicEvents(faixa, passo)`: o que toca em cada passo | função pura, testável em Node | 1 compasso = 16 passos; 1 acorde por compasso; loop de 4 compassos |
+| Médio | Síntese: bumbo (seno que cai), caixa/chimbal (ruído filtrado), baixo e arpejo (serra/quadrada/seno + filtro), pad (2 serras desafinadas) | osciladores, filtros e envelopes ADSR | som de sintetizador retrô sem arquivos |
+| Médio | Agendador com "lookahead": a cada 30 ms agenda as notas dos próximos 140 ms no relógio do áudio | `setInterval` + `currentTime` | o relógio do JS oscila; o do áudio é exato, então o ritmo não "tropeça" |
+| Médio | `Arena.musicTrackFor(estado)`: menu · combate · incursão · alarme | função pura | a faixa acompanha o jogo; checada 4× por segundo |
+| Médio | Troca com crossfade (entrada 1 s, saída 0,8 s) | `linearRampToValueAtTime` | sem corte seco entre faixas |
+
+**Faixas:** menu (78 bpm, calma, sem bateria) · combate (128 bpm, bumbo 4×4, baixo em colcheias) · incursão (92 bpm, Ré frígio, pulso grave furtivo) · alarme (138 bpm, Dó menor, tensa; toca quando o alarme dispara).
+**Segurança de volume:** a trilha sai com ganho 0,6 para não estourar junto dos efeitos; picos medidos nas prévias: 0,22 / 0,70 / 0,55 / 0,61 (sem clipping).
+**Cuidados:** o áudio só inicia após o primeiro clique (regra dos navegadores); se a aba ficar em segundo plano, o agendador recomeça sem "rajada" de notas atrasadas.
+**Testes:** bloco p80 (alcance das notas, padrões de 16 passos, loop repete, menu sem bumbo, alarme mais rápido que combate, escolha da faixa) + `./test.sh` verde; Chromium: faixa trocou para `combate` ao jogar, 0 erros de JS. Prévias em MP3 geradas pelo mesmo código.
+
+## Pacote 79 — Teto mais alto e 2º nível no Laboratório (25/11/2026)
+
+Armas, dano, IA e balanceamento intactos. Mudei só a altura das paredes/teto dos 4 prédios e a geometria do Laboratório.
+
+| Nível | Atividade | Conceito | Justificativa |
+|---|---|---|---|
+| Fácil | Teto de 3,8 → 5,2 m nos 4 prédios (constante `H`) | uma constante governa paredes e teto | assim os 4 ficam coerentes e cabem níveis mais altos |
+| Fácil | Luminárias e faixas de teto acompanham (`H - 0.2`, `H - 0.8`) | posição relativa em vez de número fixo | senão ficariam flutuando abaixo do teto novo |
+| Médio | Rampa com `base` (`groundAt` soma `base + h·t`) | generalização da fórmula | a rampa 2 começa a 1,3 m, onde termina o mezanino 1 |
+| Médio | Parapeitos abrem vão também ao norte e guardam a altura de cada piso (5º valor) | `deckRails` genérico | mezanino 1 precisa de passagem para a rampa 2; cada deck tem parapeito na sua altura |
+| Difícil | Laboratório em 2 níveis: rampa 1 (0→1,3) · mezanino 1 · rampa 2 (1,3→2,6) · mezanino 2 | cadeia de terrenos sem sobreposição | `groundAt` devolve um único valor por (x,z), então os níveis ficam lado a lado em z, ligados por rampas |
+| Médio | Calço sob a rampa 2 (bloco de 0 a 1,3 m) | geometria auxiliar | evita ver o vazio embaixo da rampa elevada |
+
+**Só o Laboratório ganhou 2º nível:** Complexo, Refinaria e Campus não têm espaço livre suficiente para duas rampas de 4,5 m sem mudar as salas. Eles seguem com 1 mezanino, agora sob um teto bem mais alto.
+**Testes:** bloco p79 (teto, luminárias, rampa 2 só sobe e é suave, vãos dos parapeitos) + `./test.sh` verde. Chromium (Laboratório, Alta): subi as duas rampas e os olhos chegaram a 4,3 m (2,6 + 1,7), parando no parapeito em z≈26; 0 erros de JS.
+**Pode precisar de ajuste no seu playtest:** parede mais alta muda a sensação das salas (mais "pé-direito").
+
+## Pacote 78 — Foco de câmera opcional (25/11/2026)
+
+Opção "Foco de câmera (Alta)" nos Ajustes, **desligada por padrão**. Desfoca só as bordas da tela (efeito parecido com profundidade de campo). Só aparece em qualidade Alta.
+
+| Nível | Atividade | Conceito | Justificativa |
+|---|---|---|---|
+| Fácil | Seletor "Foco de câmera" nos Ajustes | `<select>` + `prefEls` | mesmo padrão das outras opções |
+| Médio | Camada `#dofEdge` com `backdrop-filter: blur(3.5px)` | CSS moderno | desfoca o que está atrás dela, sem biblioteca e sem tocar no WebGL |
+| Médio | `mask-image: radial-gradient(...)` deixa o centro nítido | máscara radial | o foco fica no meio, onde você mira |
+| Médio | `body.q-high.dof-on` liga o efeito | combinação de classes | só Alta + opção ligada; Média/Baixa nunca pagam o custo |
+
+**Aberração cromática não foi feita:** separar canais de cor exige pós-processamento em WebGL (EffectComposer, que é código extra do Three.js fora do que usamos) — contra a regra de não usar bibliotecas. Fica descartada, salvo decisão sua.
+**Medição:** nas bordas a nitidez caiu ~10% (0,72→0,65 e 4,09→3,58) e o centro ficou igual (1,16→1,17), então o desfoque funciona. É sutil de propósito. Obs.: o `backdrop-filter` pode custar FPS em GPUs fracas; por isso é opcional.
+**Testes:** bloco p78 + `./test.sh` verde; 0 erros de JS.
+
+## Pacote 77 — Névoa por área (25/11/2026)
+
+Só o alcance da névoa muda (`near`/`far`); a cor da névoa não é tocada, para não brigar com o alarme vermelho nem com o céu avermelhado. Incursão, Média/Alta.
+
+| Nível | Atividade | Conceito | Justificativa |
+|---|---|---|---|
+| Fácil | Fatores por setor: datacenter 0,62 · rede 0,82 · KVM 0,90 | tabela `Arena.AREA_FOG` | datacenter mais "pesado", como sala de servidores |
+| Médio | `Arena.areaFogMul(M, x, z)`: reaproveita `areaTint` e escala até o fator do setor | função pura, interpolação linear | a névoa aumenta aos poucos ao chegar no console |
+| Médio | `updateAreaLight` suaviza `fog.near/far` com `dt` | média móvel exponencial | sem "pulo" ao cruzar salas; reset em Baixa e ao trocar de mapa |
+
+**Resultado honesto:** o efeito é **sutil** (datacenter: alcance de 62 m → ~38 m; as salas são pequenas). Dá para reforçar mudando os fatores em `AREA_FOG`.
+**Testes:** bloco p77 + `./test.sh` verde; Chromium: 0 erros de JS.
+
+## Pacote 76 — Luz por área (25/11/2026)
+
+Só cor, sem luz nova (zero draw call extra). Funciona na Incursão em Média/Alta; em Baixa o ambiente fica no padrão.
+
+| Nível | Atividade | Conceito | Justificativa |
+|---|---|---|---|
+| Fácil | Paleta por setor: console KVM = quente, rede = ciano, datacenter = violeta | tabela `Arena.AREA_TINT` | dados separados da lógica |
+| Médio | `Arena.areaTint(M, x, z)` acha o console mais próximo e calcula a força | distância + `clamp`; função pura testável | cheia até 5 m, some aos 16 m, máximo 55% para não sujar o visual |
+| Médio | `updateAreaLight(dt)` mistura a luz ambiente com a cor do setor | `Color.lerp` suavizado por `dt` | a cor muda aos poucos ao andar entre salas, sem "pulo" |
+| Médio | Reset ao trocar de mapa e em qualidade Baixa | estado limpo | a cor não vaza para outros modos |
+
+**Por que a luz ambiente e não PointLight:** uma luz nova por sala custaria cálculo por pixel; mudar só a cor da luz já existente é de graça.
+**Testes:** bloco p76 (4 prédios, extremos, mapa nulo) + `./test.sh` verde. Chromium: comparativo longe/rede/datacenter mostra o tom ciano e o violeta, 0 erros de JS.
+
+## Pacote 75 — Mezaninos maiores (25/11/2026)
+
+Dados da sua máquina (Intel UHD, Alta): **60 FPS cravados**, ~4 ms de CPU e ~350 draw calls por quadro. Folga de sobra, então liberei a parte segura de "arena maior".
+
+| Nível | Atividade | Conceito | Justificativa |
+|---|---|---|---|
+| Fácil | Ler o CSV de FPS (mediana, p95, draw calls, triângulos) | análise de dados | decidir com número, não com chute |
+| Médio | Medir o espaço livre ao redor de cada mezanino | busca de retângulo livre por tentativa | as salas são apertadas; o script testa paredes, móveis, portas, consoles e câmeras com folga |
+| Médio | Aumentar os mezaninos do Complexo (40→58 m²), Refinaria (24→41 m²) e Laboratório (40→100 m²) | dados em `incursion.js`; parapeitos e física recalculam sozinhos | só mudei coordenadas: `deckRails`/`groundAt` já são genéricos |
+| Médio | Teste automático de espaço livre nos 4 prédios | asserts geométricos | se alguém mexer num móvel e invadir o deck, o teste avisa |
+
+**Por que não fiz um 2º andar de verdade:** o teto é 3,8 m e os olhos ficam a 1,7 m acima do piso. O mezanino atual (1,3 m) deixa 0,8 m de folga; um 2º nível empilhado bateria a cabeça no teto. Fazer andar de verdade exige subir o teto dos 4 prédios (paredes, portas, luzes), o que é um pacote à parte. O **Campus** não cresceu: não há espaço livre ao redor sem mudar as salas.
+**Testes:** `./test.sh` verde; Chromium (Laboratório, Alta): subi a rampa e andei até z≈21 (antes o deck acabava em 19,5), olhos a 3,0, 0 erros.
+
+## Pacote 74 — Céu avermelhado opcional (25/11/2026)
+
+Só visual. Você disse "pode decidir", então fiz como **opção** nos Ajustes (Céu: Padrão/Avermelhado), com o padrão igual ao de antes, em vez de trocar o céu para todos. Letreiros ficam para quando houver referência.
+
+| Nível | Atividade | Conceito | Justificativa |
+|---|---|---|---|
+| Fácil | Seletor "Céu" nos Ajustes | `<select>` + `prefEls` (salva sozinho) | mesmo padrão das outras opções |
+| Médio | `reddenSky(hex)`: mistura a cor do mapa com vermelho-escuro (42%) | interpolação de cor `lerp` | mantém a identidade de cada mapa, só puxa para o vermelho |
+| Médio | `setSky` guarda a última cor (`lastSkyHex`) | estado + redesenho | trocar a opção no menu refaz o céu sem recarregar mapa; a névoa acompanha |
+
+**Testes:** bloco p74 + `./test.sh` verde; Chromium: céu avermelhado aplicado, 0 erros de JS.
+
+## Pacote 73 — Chefe percebe scan/jam, só aviso (25/11/2026)
+
+Escolhi a reação mais leve ("avisa") porque o "pode começar" não definiu qual. Não muda IA, dano, velocidade nem balanceamento. Se quiser "lento" ou "troca de alvo", é outro pacote e você decide.
+
+| Nível | Atividade | Conceito | Justificativa |
+|---|---|---|---|
+| Fácil | Faixa de aviso "O CHEFE DETECTOU SEU SCAN / SENTIU A INTERFERÊNCIA" | `banner()` já existente | feedback sem tocar na lógica |
+| Médio | Piscada e som de chefe ao usar scan/jam | `bossNotice(kind)` com `find` do chefe vivo | se não há chefe, a função sai logo (guard clause) |
+
+**Teste:** confere que `bossNotice` não contém vida, ataque, posição nem velocidade.
+
+## Pacote 72 — Diagnóstico em linguagem simples (25/11/2026)
+
+Só leitura do painel `?perf=1`; o jogo em si não muda.
+
+| Nível | Atividade | Conceito | Justificativa |
+|---|---|---|---|
+| Fácil | Linha "VEREDITO" no painel | função pura `perfVerdict(ms, software)` | transforma mediana de ms por quadro em ÓTIMO/BOM/LIMITE/PESADO (≥55, ≥40, ≥28 FPS) |
+| Médio | Botão "Copiar resumo" | `navigator.clipboard` com plano B | você cola uma linha no chat em vez de enviar CSV |
+
+**Lógica:** FPS = 1000 / mediana(ms). GPU por software tem prioridade no veredito, porque nesse caso o número não representa o aparelho.
+**Testes:** bloco p72 (extrai a função do código e testa os limites).
+
+## Pacote 71 — Manual por comando no deck (25/11/2026)
+
+Sem mudança em armas, dano, IA, colisão ou balanceamento.
+
+| Nível | Atividade | Conceito | Justificativa |
+|---|---|---|---|
+| Fácil | Tabela `Arena.DECK_MAN` (texto de cada comando) | objeto como dicionário | dado separado da lógica: editar texto sem tocar no código |
+| Médio | `help <comando>` / `man <comando>` (nmap vira scan) | parâmetros (`args[0]`) e ramo antes do `help` geral | o ramo específico vem primeiro; sem argumento cai na lista de sempre |
+| Médio | `man` entra no Tab | lista `DECK_COMMANDS` | completa como os demais |
+
+**Testes:** bloco p71 em `tests/core.test.js`.
 
 ## Pacote 70 — Volume do deck e HUD compacto (24/11/2026)
 

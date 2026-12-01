@@ -104,7 +104,7 @@
     const get = async u => { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw new Error('falha ao ler ' + u); return r.text(); };
     let html = await get('./index.html'); const jobs = [];
     html = html.replace(/<link rel="stylesheet" href="([^"]+)">/g, (m, u) => { jobs.push(get(u)); return '@@CSS' + (jobs.length - 1) + '@@'; });
-    html = html.replace(/<script src="([^"]+)"><\/script>/g, (m, u) => { jobs.push(get(u)); return '@@JS' + (jobs.length - 1) + '@@'; });
+    html = html.replace(/<script\s[^>]*?src="([^"]+)"[^>]*><\/script>/g, (m, u) => { jobs.push(get(u)); return '@@JS' + (jobs.length - 1) + '@@'; });
     const parts = await Promise.all(jobs);
     html = html.replace(/@@(CSS|JS)(\d+)@@/g, (m, k, i) => k === 'CSS' ? '<style>' + parts[i] + '</style>' : '<script>' + parts[i].replace(/<\/script/gi, '<\\/script') + '</script>');
     const icon = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(await get('./icon.svg'))));

@@ -103,6 +103,7 @@ Arena.createAudio = getVolume => {
   for (const k of Object.keys(sfx)) if (k.startsWith('deck')) {   // sons do deck passam pelo multiplicador próprio
     const f = sfx[k]; sfx[k] = (...a) => { curScale = deckMul; try { return f(...a); } finally { curScale = 1; } };
   }
-  return { init, setVolume, setDeckVolume, setListener, sfx };
+  const getContext = () => ({ actx, masterGain });        // P80: a trilha usa o mesmo contexto e o volume geral
+  return { init, setVolume, setDeckVolume, setListener, getContext, sfx };
 };
 })();

@@ -22,7 +22,7 @@ Arena.turretStep = (t, dt, { active, dist, los }) => {
   return false;
 };
 
-const H = 3.8;                                   // altura das paredes internas (o teto fica nesta altura)
+const H = 5.2;                                   // altura das paredes internas (o teto fica nesta altura)
 const WALL = 0x7b8895, DESK = 0x3b4558, RACK = 0x2a3142, BUNK = 0x68736c, TANK = 0x4b5560, BED = 0x8a9aa6;
 
 // Ajudantes: parede com portas. Bloco = [x, z, largura, altura, profundidade, cor]
@@ -54,9 +54,9 @@ function buildComplex() {
   const terminals = { t1: { x: -23, z: -23, name: 'CONSOLE KVM', kind: 'kvm', rotation: 0 }, t2: { x: 23, z: -22, name: 'PORTA DE GERENCIAMENTO DE REDE', kind: 'network', rotation: Math.PI }, t3: { x: 23, z: 10, name: 'CONSOLE CENTRAL DO DATACENTER', kind: 'datacenter', rotation: -Math.PI / 2 } };
   withDesks(terminals, blocks);
   [[9, 0x4de7ff], [13.5, 0x9e7bff], [18, 0x4de7ff]].forEach(([x, c]) => glows.push([x + 0.63, 1.7, 20, 0.03, 0.14, 11, c], [x - 0.63, 1.2, 20, 0.03, 0.14, 11, c]));
-  roof(glows, [[0, 3.6, -14, 0.3, 0.06, 18], [0, 3.6, 14, 0.3, 0.06, 18], [-14, 3.6, 0, 18, 0.06, 0.3], [14, 3.6, 0, 18, 0.06, 0.3]]);
+  roof(glows, [[0, H - 0.2, -14, 0.3, 0.06, 18], [0, H - 0.2, 14, 0.3, 0.06, 18], [-14, H - 0.2, 0, 18, 0.06, 0.3], [14, H - 0.2, 0, 18, 0.06, 0.3]]);
   // P67: mezanino no alojamento (alto, com parapeito) + rampa de acesso. Só é construído em qualidade Média/Alta
-  const decks = [{ x0: -10, x1: -5, z0: 18, z1: 26, h: 1.3 }], ramps = [{ x0: -9, x1: -6, z0: 13, z1: 18, axis: 'z', dir: 1, h: 1.3 }];
+  const decks = [{ x0: -11, x1: -4.5, z0: 18, z1: 27, h: 1.3 }], ramps = [{ x0: -9, x1: -6, z0: 13, z1: 18, axis: 'z', dir: 1, h: 1.3 }];
   return { id: 'complexo', name: 'Complexo', theme: 'COMPLEXO // INCURSÃO', ceiling: H, decks, ramps, floorTint: 0x8c9092, strip: 0x4de7ff, sky: 0x1b2630, floorA: '#3b4144', floorB: '#2c3235', wall: 0x5d6b75,
     blocks, glows, terminals, exit: { x: -25, z: 0 }, doors: blocks.doors,
     cameras: [{ x: 0, z: -26.6, dir: 0 }, { x: 26.6, z: 0, dir: -Math.PI / 2 }, { x: 0, z: 26.6, dir: Math.PI }], turrets: Arena.turretsFor([{ x: 0, z: -26.6, dir: 0 }, { x: 26.6, z: 0, dir: -Math.PI / 2 }, { x: 0, z: 26.6, dir: Math.PI }]),
@@ -76,8 +76,8 @@ function buildRefinery() {
   const terminals = { t1: { x: -24, z: 0, name: 'CONSOLE DO ESCRITÓRIO', kind: 'kvm', rotation: Math.PI / 2 }, t2: { x: 0, z: -24.5, name: 'CONSOLE DA SALA DE CONTROLE', kind: 'network', rotation: 0 }, t3: { x: 0, z: 24.5, name: 'CONSOLE DO REATOR', kind: 'datacenter', rotation: Math.PI } };
   withDesks(terminals, blocks);
   glows.push([0, 0.1, 0, 5, 0.04, 5, 0xffb04d]);                                                                              // marca luminosa no chão do núcleo
-  roof(glows, [[-11.5, 3.6, 0, 0.3, 0.06, 18], [11.5, 3.6, 0, 0.3, 0.06, 18], [0, 3.6, -11.5, 18, 0.06, 0.3], [0, 3.6, 11.5, 18, 0.06, 0.3]]);
-  const decks = [{ x0: -21, x1: -17, z0: 6, z1: 12, h: 1.3 }], ramps = [{ x0: -20.5, x1: -17.5, z0: 2, z1: 6, axis: 'z', dir: 1, h: 1.3 }];   // P68: mezanino + rampa (Média/Alta)
+  roof(glows, [[-11.5, H - 0.2, 0, 0.3, 0.06, 18], [11.5, H - 0.2, 0, 0.3, 0.06, 18], [0, H - 0.2, -11.5, 18, 0.06, 0.3], [0, H - 0.2, 11.5, 18, 0.06, 0.3]]);
+  const decks = [{ x0: -21.5, x1: -16, z0: 6, z1: 13.5, h: 1.3 }], ramps = [{ x0: -20.5, x1: -17.5, z0: 2, z1: 6, axis: 'z', dir: 1, h: 1.3 }];   // P68: mezanino + rampa (Média/Alta)
   return { id: 'refinaria', decks, ramps, name: 'Refinaria', theme: 'REFINARIA // NÚCLEO ÂMBAR', ceiling: H, floorTint: 0x9a9283, strip: 0xffb04d, sky: 0x2a2218, floorA: '#4a4338', floorB: '#352f27', wall: 0x6b6252,
     blocks, glows, terminals, exit: { x: 25, z: 0 }, doors: blocks.doors,
     cameras: [{ x: -13.2, z: -13.2, dir: Math.PI * 0.25 }, { x: 13.2, z: 13.2, dir: -Math.PI * 0.75 }, { x: 13.2, z: -13.2, dir: -Math.PI * 0.25 }], turrets: Arena.turretsFor([{ x: -13.2, z: -13.2, dir: Math.PI * 0.25 }, { x: 13.2, z: 13.2, dir: -Math.PI * 0.75 }, { x: 13.2, z: -13.2, dir: -Math.PI * 0.25 }]),
@@ -96,9 +96,11 @@ function buildLab() {
   blocks.push([6, 0, 2, 1.1, 2, DESK], [-6, 0, 2, 1.1, 2, DESK]);                                                              // balcões no salão (centro continua livre)
   const terminals = { t1: { x: -22, z: -24, name: 'CONSOLE DO LABORATÓRIO', kind: 'kvm', rotation: 0 }, t2: { x: 22, z: 24, name: 'CONSOLE DA CIRURGIA', kind: 'network', rotation: Math.PI }, t3: { x: -22, z: 24, name: 'CONSOLE DO ARQUIVO CENTRAL', kind: 'datacenter', rotation: -Math.PI / 2 } };
   withDesks(terminals, blocks);
-  roof(glows, [[-14, 3.6, 0, 18, 0.06, 0.3], [14, 3.6, 0, 18, 0.06, 0.3], [-18, 3.6, -5.2, 0.5, 0.06, 0.3], [0, 3.6, -5.2, 0.5, 0.06, 0.3], [18, 3.6, 5.2, 0.5, 0.06, 0.3]]);
-  [[-18, -26], [0, -26], [18, -26], [-18, 26], [0, 26], [18, 26]].forEach(([x, z]) => glows.push([x, 3.0, z, 2.4, 0.08, 0.08, 0x9ef2ff]));   // luminárias de teto
-  const decks = [{ x0: -16, x1: -11, z0: 11.5, z1: 19.5, h: 1.3 }], ramps = [{ x0: -15, x1: -12, z0: 6.5, z1: 11.5, axis: 'z', dir: 1, h: 1.3 }];   // P68: mezanino + rampa (Média/Alta)
+  roof(glows, [[-14, H - 0.2, 0, 18, 0.06, 0.3], [14, H - 0.2, 0, 18, 0.06, 0.3], [-18, H - 0.2, -5.2, 0.5, 0.06, 0.3], [0, H - 0.2, -5.2, 0.5, 0.06, 0.3], [18, H - 0.2, 5.2, 0.5, 0.06, 0.3]]);
+  [[-18, -26], [0, -26], [18, -26], [-18, 26], [0, 26], [18, 26]].forEach(([x, z]) => glows.push([x, H - 0.8, z, 2.4, 0.08, 0.08, 0x9ef2ff]));   // luminárias de teto
+  // P79: 2 níveis — rampa 1 (0→1,3) · mezanino 1 · rampa 2 (1,3→2,6) · mezanino 2
+  const decks = [{ x0: -16.5, x1: -10, z0: 11.5, z1: 17.5, h: 1.3 }, { x0: -16.5, x1: -10, z0: 22, z1: 27, h: 2.6 }],
+    ramps = [{ x0: -15, x1: -12, z0: 6.5, z1: 11.5, axis: 'z', dir: 1, h: 1.3 }, { x0: -15, x1: -12, z0: 17.5, z1: 22, axis: 'z', dir: 1, base: 1.3, h: 1.3 }];   // P68: mezanino + rampa (Média/Alta)
   return { id: 'laboratorio', decks, ramps, name: 'Laboratório', theme: 'LABORATÓRIO // SETOR MÉDICO', ceiling: H, floorTint: 0x9aa7a8, strip: 0x3ddc84, sky: 0x1c2a2a, floorA: '#3d4a4a', floorB: '#2e3a3a', wall: 0x607373,
     blocks, glows, terminals, exit: { x: 26, z: 0 }, doors: blocks.doors,
     cameras: [{ x: -26.6, z: 0, dir: Math.PI / 2 }, { x: 26.6, z: 0, dir: -Math.PI / 2 }, { x: -10, z: -3.9, dir: Math.PI * 0.3 }], turrets: Arena.turretsFor([{ x: -26.6, z: 0, dir: Math.PI / 2 }, { x: 26.6, z: 0, dir: -Math.PI / 2 }, { x: -10, z: -3.9, dir: Math.PI * 0.3 }]),
@@ -119,7 +121,7 @@ function buildCampus() {
   [[20, -4, 1.2, 3, 10, RACK], [24.5, 4, 1.2, 3, 10, RACK]].forEach(b => blocks.push(b));      // E: datacenter
   const terminals = { t1: { x: 11.2, z: -14.5, name: 'CONSOLE DO BLOCO D', kind: 'kvm', rotation: 0 }, t2: { x: -22.4, z: 14.5, name: 'CONSOLE DO BLOCO A', kind: 'network', rotation: Math.PI }, t3: { x: 22.4, z: -14.5, name: 'CONSOLE CENTRAL DO BLOCO E', kind: 'datacenter', rotation: 0 } };
   withDesks(terminals, blocks);
-  roof(glows, [[-22.4, 3.6, 0, 0.3, 0.06, 20], [-11.2, 3.6, 0, 0.3, 0.06, 20], [0, 3.6, 0, 0.3, 0.06, 20], [11.2, 3.6, 0, 0.3, 0.06, 20], [22.4, 3.6, 0, 0.3, 0.06, 20]]);
+  roof(glows, [[-22.4, H - 0.2, 0, 0.3, 0.06, 20], [-11.2, H - 0.2, 0, 0.3, 0.06, 20], [0, H - 0.2, 0, 0.3, 0.06, 20], [11.2, H - 0.2, 0, 0.3, 0.06, 20], [22.4, H - 0.2, 0, 0.3, 0.06, 20]]);
   const cameras = [{ x: -11.2, z: -14.6, dir: 0 }, { x: 11.2, z: 14.6, dir: Math.PI }, { x: 0, z: -14.6, dir: 0 }];
   const decks = [{ x0: -15, x1: -10, z0: 0.5, z1: 8.5, h: 1.3 }], ramps = [{ x0: -14, x1: -11, z0: -4.5, z1: 0.5, axis: 'z', dir: 1, h: 1.3 }];   // P68: mezanino + rampa (Média/Alta)
   return { id: 'campus', decks, ramps, name: 'Campus', theme: 'CAMPUS // BLOCOS A–E', ceiling: H, floorTint: 0x8f94a3, strip: 0x9e7bff, sky: 0x1d1b30, floorA: '#3a3b4a', floorB: '#2c2d3a', wall: 0x5f6678,
@@ -134,7 +136,7 @@ Arena.groundAt = (M, x, z) => {
   for (const d of M.decks || []) if (x >= d.x0 && x <= d.x1 && z >= d.z0 && z <= d.z1) return d.h;
   for (const r of M.ramps || []) if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) {
     const t = r.axis === 'z' ? (r.dir > 0 ? (z - r.z0) / (r.z1 - r.z0) : (r.z1 - z) / (r.z1 - r.z0)) : (r.dir > 0 ? (x - r.x0) / (r.x1 - r.x0) : (r.x1 - x) / (r.x1 - r.x0));
-    return r.h * t;
+    return (r.base || 0) + r.h * t;
   }
   return 0;
 };
@@ -143,13 +145,32 @@ Arena.deckRails = (decks, ramps, t = 0.3) => {
   const out = [];
   for (const d of decks || []) {
     const w = d.x1 - d.x0, dz = d.z1 - d.z0, cx = (d.x0 + d.x1) / 2, cz = (d.z0 + d.z1) / 2;
-    out.push([cx, d.z1 - t / 2, w, t], [d.x0 + t / 2, cz, t, dz - 2 * t], [d.x1 - t / 2, cz, t, dz - 2 * t]);            // norte, oeste, leste
-    const south = (ramps || []).filter(r => Math.abs(r.z1 - d.z0) < 0.01 && r.x0 >= d.x0 && r.x1 <= d.x1);             // rampa que chega na borda sul
-    let x = d.x0; for (const r of south.sort((a, b) => a.x0 - b.x0).concat([{ x0: d.x1, x1: d.x1 }])) {
-      if (r.x0 - x > 0.01) out.push([(x + r.x0) / 2, d.z0 + t / 2, r.x0 - x, t]); x = r.x1;
+    out.push([d.x0 + t / 2, cz, t, dz - 2 * t, d.h], [d.x1 - t / 2, cz, t, dz - 2 * t, d.h]);                             // oeste, leste
+    // P79: sul e norte abrem vão onde uma rampa encosta (ramp.z1 == deck.z0 → sul; ramp.z0 == deck.z1 → norte)
+    for (const [edgeZ, field, zc] of [[d.z0, 'z1', d.z0 + t / 2], [d.z1, 'z0', d.z1 - t / 2]]) {
+      const gaps = (ramps || []).filter(r => Math.abs(r[field] - edgeZ) < 0.01 && r.x0 >= d.x0 && r.x1 <= d.x1);
+      let x = d.x0; for (const r of gaps.sort((a, b) => a.x0 - b.x0).concat([{ x0: d.x1, x1: d.x1 }])) {
+        if (r.x0 - x > 0.01) out.push([(x + r.x0) / 2, zc, r.x0 - x, t, d.h]); x = r.x1;
+      }
     }
   }
   return out;
+};
+// P76: luz por área. Perto de um console o ambiente ganha a cor do setor (kvm = quente, rede = ciano, datacenter = violeta).
+// Regra pura: devolve { color, k } — k vai de 0 (longe, nada muda) a 0.55 (junto do console). Só colore; não altera nada de jogabilidade.
+Arena.AREA_TINT = { kvm: 0xffa27a, network: 0x6fd6ff, datacenter: 0xb28cff };
+// P77: névoa por área — o datacenter fica mais "pesado" (alcance menor), a rede um pouco, o KVM quase nada. Só o alcance da névoa muda.
+Arena.AREA_FOG = { kvm: 0.9, network: 0.82, datacenter: 0.62 };
+Arena.areaFogMul = (M, x, z) => {
+  const t = Arena.areaTint(M, x, z); if (!t.k) return 1;
+  let kind = null, bd = 1e9; for (const k in M.terminals) { const o = M.terminals[k], d = Math.hypot(o.x - x, o.z - z); if (d < bd) { bd = d; kind = o.kind; } }
+  const m = Arena.AREA_FOG[kind] || 1; return 1 + (m - 1) * (t.k / 0.55);                 // 1 = sem mudança; vai até o fator do setor junto do console
+};
+Arena.areaTint = (M, x, z) => {
+  let best = null, bd = 1e9;
+  for (const k in (M && M.terminals) || {}) { const t = M.terminals[k], d = Math.hypot(t.x - x, t.z - z); if (d < bd) { bd = d; best = t; } }
+  if (!best || !Arena.AREA_TINT[best.kind]) return { color: 0xffffff, k: 0 };
+  return { color: Arena.AREA_TINT[best.kind], k: Math.max(0, Math.min(1, 1 - (bd - 5) / 11)) * 0.55 };   // cheio até 5 m, some aos 16 m
 };
 Arena.INCURSION_LEVELS = [buildComplex(), buildRefinery(), buildLab(), buildCampus()];
 Arena.INCURSION = Arena.INCURSION_LEVELS[0];          // compatibilidade

@@ -1,14 +1,76 @@
-# TODO — Arena FPS v8 · Pacote P71
+# TODO — Arena FPS v8 · Pacote P86
 
 > P69: itens antigos já entregues foram marcados `[x]`. A lista viva e correta é a **LISTA-MESTRA.md**.
 
-## Pacote 71 — Otimização segura de trocas de mapa `[x]`
+## Pacote 86 — Granada × porta + anel do chefe (opção) `[x]`
 
-- [x] Liberar explicitamente as geometrias e materiais pertencentes somente ao mapa anterior; preservar recursos compartilhados/cacheados e materiais de terminais tratados pelo seu próprio descarte.
-- [x] Testar 30 trocas entre Hangar, Pátio, Fábrica, Complexo, Refinaria, Laboratório e Campus (sete arenas do seletor interno) após aquecimento, com qualidade Alta; falhar se crescer a contagem de geometrias ou texturas.
-- [x] Substituir rótulos de diagnóstico P19 por “DIAGNÓSTICO DE DESEMPENHO”.
-- [x] Conferir as otimizações já presentes: resolução adaptativa, faíscas adaptativas e simplificações de qualidade Média; mantidas sem duplicação.
-- [ ] Medir FPS/frametime em GPU real e celular físico; baseline do Sandbox/SwiftShader registrado no relatório, mas não substitui hardware real.
+## Pacote 85 — Sair para o menu + notebook + correções `[x]`
+
+- [x] ver LISTA-KIMI.md (lista guardada, com pendências)
+
+## Pacote 84 — Mãos com pegada `[x]`
+
+- [x] pegada, dedo no gatilho, reação ao tiro/recarga (opção ligada por padrão)
+- [ ] formato da luva (menos blocos) — aguardando arma-teste
+
+## Pacote 83 — Mira avançada (opcional) `[x]`
+
+- [x] dose de recuo + recuperação da mira, desligada por padrão
+
+## Pacote 82 — Mais músicas (synthwave, cyberpunk, punk) `[x]`
+
+- [x] 12 faixas novas + estilo no menu + bug de ganho corrigido
+
+## Pacote 81 — Recuo visual + mira que abre `[x]`
+
+- [x] recuo visual ajustável, mira abre ao atirar (visual)
+- [ ] dose de recuo real + recuperação: só com aprovação ("Mira avançada")
+
+## Pacote 80 — Trilha sonora original `[x]`
+
+- [x] 4 faixas procedurais + volume nos Ajustes
+
+## Pacote 79 — Teto 5,2 m + 2º nível no Laboratório `[x]`
+
+- [x] teto mais alto nos 4 prédios
+- [x] 2º nível no Laboratório
+- [ ] 2º nível nos outros prédios: exige mudar salas
+
+## Pacote 78 — Foco de câmera opcional `[x]`
+
+- [x] bordas desfocadas (Alta, opcional)
+- [x] aberração cromática descartada (exigiria pós-processamento externo)
+
+## Pacote 77 — Névoa por área `[x]`
+
+- [x] alcance da névoa por setor
+
+## Pacote 76 — Luz por área `[x]`
+
+- [x] cor do ambiente por setor
+
+## Pacote 75 — Mezaninos maiores `[x]`
+
+- [x] Complexo, Refinaria, Laboratório ampliados
+- [ ] 2º andar de verdade: exige subir o teto dos 4 prédios (decisão sua)
+
+## Pacote 74 — Céu avermelhado opcional `[x]`
+
+- [x] opção Céu nos Ajustes
+- [ ] letreiros: precisa de referência
+
+## Pacote 73 — Chefe percebe scan/jam (aviso) `[x]`
+
+- [x] aviso visual/sonoro
+- [x] reação "lento"/"troca de alvo": encerrado — o chefe não aparece na Incursão, onde ficam scan/jam
+
+## Pacote 72 — Diagnóstico simples `[x]`
+
+- [x] veredito + copiar resumo
+
+## Pacote 71 — Manual por comando `[x]`
+
+- [x] help/man <comando>
 
 ## Pacote 70 — Volume do deck + HUD compacto `[x]`
 

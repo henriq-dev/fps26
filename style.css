@@ -107,6 +107,12 @@ canvas { display: block; }
   box-shadow: 0 8px 28px rgba(255,90,77,.35); transition: transform .15s, box-shadow .15s;
 }
 #ovBtn:hover { transform: translateY(-2px); box-shadow: 0 12px 34px rgba(255,90,77,.5); }
+#ovBtn2 {
+  pointer-events: auto; cursor: pointer; font: inherit; font-size: 13px; letter-spacing: .18em;
+  padding: 10px 26px; color: var(--muted); background: transparent;
+  border: 1px solid rgba(255,255,255,.25); border-radius: 8px; transition: border-color .15s, color .15s;
+}
+#ovBtn2:hover { border-color: var(--warn); color: var(--warn); }
 .settings { position: relative; width: min(420px, 92vw); padding: 12px 16px; display: grid; gap: 8px; text-align: left; }
 .settings label { display: grid; grid-template-columns: 1fr 160px; gap: 10px; align-items: center; font-size: 12px; color: var(--muted); }
 .settings input, .settings select { width: 100%; accent-color: var(--accent); }
@@ -118,6 +124,19 @@ canvas { display: block; }
 
 @media (max-width: 720px) {
   #slots { display: none; } #health { width: 180px; } #ammoLine { font-size: 30px; }
+}
+@media (min-width: 900px) and (max-height: 860px) {   /* P85: notebook — lobby compacto sem perder legibilidade */
+  #overlay { gap: 10px; padding: 14px; }
+  #ovTitle { font-size: clamp(28px, 5vw, 44px); }
+  .lobby-card { padding: 10px 14px; }
+  .lobby-cols { gap: 10px; }
+  .lobby-extra { gap: 10px; }
+  .lobby-setup { gap: 8px; }
+  .lobby-setup #ovBtn { padding: 12px 16px; font-size: 16px; }
+  .kb-row { padding: 2px 0; font-size: 12px; }
+  .lobby-extra .career-panel { max-height: 26vh; }
+  .seg button { padding: 7px 6px; }
+  .tagline { display: none; }
 }
 @media (max-height: 480px) {                         /* menu compacto em celular deitado */
   #overlay { gap: 8px; padding: 12px; } #ovText { font-size: 12px; line-height: 1.45; } #ovBtn { padding: 10px 30px; }
@@ -525,7 +544,7 @@ body:has(#overlay:not(.hidden)[data-view="over"]) :is(#hud, #crosshair, #hitmark
 #overlay[data-view="over"] .lobby { width: min(620px, 100%); }
 #overlay[data-view="over"] .lobby-extra { grid-template-columns: 1fr; }
 #overlay[data-view="over"] .lobby-head::after { content: ""; }
-#overlay[data-view="pause"] .lobby-setup > :not(#ovBtn) { display: none; }
+#overlay[data-view="pause"] .lobby-setup > :not(#ovBtn):not(#ovBtn2) { display: none; }
 #overlay[data-view="pause"] .lobby-cols { grid-template-columns: 1fr 1fr; }
 /* aviso de atualização: no rodapé, sem cobrir o título */
 #updateBar { top: auto; bottom: max(14px, env(safe-area-inset-bottom)); }
@@ -680,3 +699,9 @@ body.hud-compact #stats .row ~ .row { display: none; }   /* mantém só a 1ª li
 body.hud-compact #objectiveHint { display: none; }
 body.hud-compact #radar { width: 120px; height: 120px; opacity: .85; }
 body.hud-compact #weapon .label, body.hud-compact #stats .label { opacity: .6; }
+
+/* P78: "foco de câmera" — desfoca só as bordas da tela (efeito tipo profundidade de campo). Opcional, só em Alta. */
+#dofEdge { display: none; position: fixed; inset: 0; z-index: 2; pointer-events: none;
+  backdrop-filter: blur(3.5px); -webkit-backdrop-filter: blur(3.5px);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 50%, transparent 52%, #000 100%); mask-image: radial-gradient(ellipse at 50% 50%, transparent 52%, #000 100%); }
+body.q-high.dof-on #dofEdge { display: block; }

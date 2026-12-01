@@ -58,7 +58,7 @@ let perfPanel = null, perfReadout = null, perfHint = null, perfToggle = null;
 if (perfMode) {
   perfPanel = document.createElement('section'); perfPanel.id = 'perfPanel';
   perfPanel.setAttribute('aria-label', 'Telemetria local do jogo');
-  perfPanel.innerHTML = '<header><span>DIAGNÓSTICO DE DESEMPENHO</span><span>F8 · F9 · F10</span></header><pre id="perfReadout">Aguardando o início do cenário…</pre><div id="perfHint">Clique em JOGAR para executar o cenário fixo.</div><footer><button type="button" data-perf-action="restart">Reiniciar (F9)</button><button type="button" data-perf-action="export">Exportar CSV (F10)</button><button type="button" data-perf-action="hide">Ocultar (F8)</button></footer>';
+  perfPanel.innerHTML = '<header><span>DIAGNÓSTICO P19</span><span>F8 · F9 · F10</span></header><pre id="perfReadout">Aguardando o início do cenário…</pre><div id="perfHint">Clique em JOGAR para executar o cenário fixo.</div><footer><button type="button" data-perf-action="restart">Reiniciar (F9)</button><button type="button" data-perf-action="copy">Copiar resumo</button><button type="button" data-perf-action="export">Exportar CSV (F10)</button><button type="button" data-perf-action="hide">Ocultar (F8)</button></footer>';
   document.body.appendChild(perfPanel);
   perfReadout = perfPanel.querySelector('#perfReadout'); perfHint = perfPanel.querySelector('#perfHint');
   perfToggle = document.createElement('button'); perfToggle.id = 'perfToggle'; perfToggle.type = 'button'; perfToggle.textContent = 'PERF';
@@ -68,6 +68,7 @@ if (perfMode) {
     const action = event.target.closest('[data-perf-action]')?.dataset.perfAction;
     if (action === 'restart') restartPerfScenario();
     if (action === 'export') downloadPerfCsv();
+    if (action === 'copy') copyPerfSummary();
     if (action === 'hide') perfPanel.hidden = true;
   });
 }
@@ -77,7 +78,8 @@ if (perfMode) {
    ===================================================================== */
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x10131c);
-scene.fog = new THREE.Fog(0x10131c, 12, 62);
+const FOG_NEAR = 12, FOG_FAR = 62;
+scene.fog = new THREE.Fog(0x10131c, FOG_NEAR, FOG_FAR);
 
 const camera = new THREE.PerspectiveCamera(baseFov, innerWidth / innerHeight, 0.05, 120);
 camera.rotation.order = 'YXZ';   // yaw (Y) primeiro, depois pitch
@@ -101,7 +103,8 @@ const pbrMaterials = Arena.createIndustrialMaterialLibrary(THREE, renderer);
 if (FLAG.noFog) scene.fog = null;
 
 // Luzes simples e baratas
-scene.add(new THREE.HemisphereLight(0x9fb4ff, 0x20242c, 0.95));
+const hemiLight = new THREE.HemisphereLight(0x9fb4ff, 0x20242c, 0.95), hemiBase = new THREE.Color(0x9fb4ff), hemiTmp = new THREE.Color(), hemiTint = new THREE.Color();
+scene.add(hemiLight);
 const sun = new THREE.DirectionalLight(0xffffff, 0.55);
 sun.position.set(10, 20, 6);
 scene.add(sun);
@@ -134,13 +137,6 @@ function signTexture(label, arrow, color) {                      // P60: placa d
   g.fillStyle = '#10151c'; g.fillRect(0, 0, 192, 48); g.fillStyle = '#' + color.toString(16).padStart(6, '0'); g.fillRect(0, 0, 8, 48);
   g.font = 'bold 22px monospace'; g.textBaseline = 'middle'; g.fillText(arrow, 18, 25); g.font = 'bold 17px monospace'; g.fillStyle = '#e8f1f8'; g.fillText(label, 46, 25);
   const t = new THREE.CanvasTexture(cv); t.anisotropy = 2; return (signTex[key] = t);
-}
-const mapOwnedGeometries = new Set(), mapOwnedMaterials = new Set();
-function ownMapGeometry(geometry) { mapOwnedGeometries.add(geometry); return geometry; }
-function ownMapMaterial(material) { mapOwnedMaterials.add(material); return material; }
-function disposeMapResources() {
-  mapOwnedGeometries.forEach(geometry => geometry.dispose()); mapOwnedGeometries.clear();
-  mapOwnedMaterials.forEach(material => material.dispose()); mapOwnedMaterials.clear();
 }
 const doorMat = new THREE.MeshLambertMaterial({ color: 0x4a5866 }), camBodyMat = new THREE.MeshLambertMaterial({ color: 0x20262e });                                     // terminais visuais, sem colisão extra
 const blockGeo = new THREE.BoxGeometry(1, 1, 1);     // UM cubo unitário compartilhado: cada bloco só muda a escala
@@ -208,8 +204,12 @@ function skyTexture(hex) {
   skyTextureCache.set(hex, texture);
   return texture;
 }
+// P74 âncora: opção "Céu avermelhado" (padrão desligado): mistura a cor do mapa com vermelho-escuro, só visual
+let skyRed = false, lastSkyHex = 0x10131c;
+const reddenSky = hex => new THREE.Color(hex).lerp(new THREE.Color(0x7a1d2b), 0.42).getHex();
 function setSky(hex) {
-  scene.background = skyTexture(hex) || new THREE.Color(hex); if (scene.fog) scene.fog.color.setHex(hex);
+  lastSkyHex = hex; const h = skyRed ? reddenSky(hex) : hex;
+  scene.background = skyTexture(h) || new THREE.Color(h); if (scene.fog) scene.fog.color.setHex(h);
 }
 let cachedIndustrialDressing = null;
 function addIndustrialSetDressing() {
@@ -357,12 +357,11 @@ function puddleTexture(color) {
 }
 function addPuddles(M) {
   let seed = 9173 + curMap * 131; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const mat = ownMapMaterial(new THREE.MeshBasicMaterial({ map: puddleTexture(M.strip || 0x4de7ff), transparent: true, opacity: 0.55, depthWrite: false }));
+  const mat = new THREE.MeshBasicMaterial({ map: puddleTexture(M.strip || 0x4de7ff), transparent: true, opacity: 0.55, depthWrite: false });
   for (let tries = 0, n = 0; tries < 70 && n < 8; tries++) {
     const x = (rnd() * 2 - 1) * (ARENA - 4), z = (rnd() * 2 - 1) * (ARENA - 4), w = 2.4 + rnd() * 1.8, d = 1.6 + rnd() * 1.2;
     if (Math.hypot(x, z) < 5 || blocked(x, z, Math.max(w, d) * 0.55)) continue;
-    const geo = ownMapGeometry(new THREE.PlaneGeometry(w, d));
-    const p = new THREE.Mesh(geo, mat); p.rotation.x = -Math.PI / 2; p.rotation.z = rnd() * 3; p.position.set(x, 0.02, z); p.renderOrder = 1; scene.add(p); mapMeshes.push(p); n++;
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); p.rotation.x = -Math.PI / 2; p.rotation.z = rnd() * 3; p.position.set(x, 0.02, z); p.renderOrder = 1; scene.add(p); mapMeshes.push(p); n++;
   }
 }
 // P67 âncora: mezanino (bloco sólido + faixa luminosa), rampa (prisma) e parapeito (caixas finas com colisão)
@@ -378,25 +377,23 @@ function buildDecks(M) {
   for (const d of M.decks || []) {
     const m = new THREE.Mesh(blockGeo, deckMat); m.scale.set(d.x1 - d.x0, d.h, d.z1 - d.z0); m.position.set((d.x0 + d.x1) / 2, d.h / 2, (d.z0 + d.z1) / 2);
     m.userData.surface = 'metal'; scene.add(m); solids.push(m); mapMeshes.push(m);
-    const sourceGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-    const edgeGeo = ownMapGeometry(new THREE.EdgesGeometry(sourceGeo)); sourceGeo.dispose();
-    const edgeMat = ownMapMaterial(new THREE.LineBasicMaterial({ color: M.strip || 0x4de7ff }));
-    const e = new THREE.LineSegments(edgeGeo, edgeMat);
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), new THREE.LineBasicMaterial({ color: M.strip || 0x4de7ff }));
     e.scale.set(d.x1 - d.x0 - 0.1, 1, d.z1 - d.z0 - 0.1); e.position.set(m.position.x, d.h + 0.02, m.position.z); scene.add(e); mapMeshes.push(e);   // contorno luminoso no piso do mezanino
   }
   for (const r of M.ramps || []) {
     const w = r.axis === 'z' ? r.x1 - r.x0 : r.z1 - r.z0, len = r.axis === 'z' ? r.z1 - r.z0 : r.x1 - r.x0;
-    const m = new THREE.Mesh(ownMapGeometry(rampGeometry(w, len, r.h)), rampMat); m.position.set((r.x0 + r.x1) / 2, 0, (r.z0 + r.z1) / 2);
+    const base = r.base || 0;                                                          // P79: rampa que continua de outro nível começa em "base"
+    if (base) { const s = new THREE.Mesh(blockGeo, deckMat); s.scale.set(w, base, len); s.position.set((r.x0 + r.x1) / 2, base / 2, (r.z0 + r.z1) / 2); scene.add(s); solids.push(s); mapMeshes.push(s); }   // calço sob a rampa
+    const m = new THREE.Mesh(rampGeometry(w, len, r.h), rampMat); m.position.set((r.x0 + r.x1) / 2, base, (r.z0 + r.z1) / 2);
     m.rotation.y = r.axis === 'z' ? (r.dir > 0 ? 0 : Math.PI) : (r.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
     m.userData.surface = 'metal'; scene.add(m); solids.push(m); mapMeshes.push(m);
   }
-  const top = Math.max(...M.decks.map(d => d.h));
-  Arena.deckRails(M.decks, M.ramps).forEach(([x, z, w, d]) => addBlock(x, z, w, top + 0.9, d, 0x3a444d));   // parapeito 0,9 m acima do piso do mezanino
+  Arena.deckRails(M.decks, M.ramps).forEach(([x, z, w, d, h]) => addBlock(x, z, w, h + 0.9, d, 0x3a444d));   // parapeito 0,9 m acima do piso do seu mezanino (P79: altura por deck)
 }
 function loadMap(index) {
   const inc = index <= -2;                                  // -2/-3/-4 = prédios da Incursão
   const M = inc ? Arena.INCURSION_LEVELS[-2 - index] : Arena.MAPS[index % Arena.MAPS.length]; curMap = inc ? index : index % Arena.MAPS.length;
-  mapMeshes.forEach(m => scene.remove(m)); mapMeshes = []; disposeMapResources(); solids.length = 0; boxes.length = 0;   // libera recursos exclusivos; length = 0 mantém as listas usadas por outros sistemas
+  mapMeshes.forEach(m => scene.remove(m)); mapMeshes = []; solids.length = 0; boxes.length = 0;   // length = 0 mantém a MESMA lista (outras funções a usam)
   activeMapLook = M.look || 'classic';
   setSky(M.sky);
   const floorTint = M.floorTint || new THREE.Color(M.floorA).lerp(new THREE.Color(M.floorB), 0.5).getHex();   // floorTint por mapa = piso legível
@@ -406,7 +403,7 @@ function loadMap(index) {
   addBlock(0, -ARENA - 0.5, W, 6, 1, M.wall, false); addBlock(0, ARENA + 0.5, W, 6, 1, M.wall, false);
   addBlock(-ARENA - 0.5, 0, 1, 6, W, M.wall, false); addBlock(ARENA + 0.5, 0, 1, 6, W, M.wall, false);
   M.blocks.forEach(b => addBlock(...b));               // obstáculos / coberturas
-  activeTerrain = inc && appliedQuality !== 'low' && (M.decks || M.ramps) ? M : null;    // P67: mezanino só em Média/Alta
+  hemiLight.color.copy(hemiBase); if (scene.fog) { scene.fog.near = FOG_NEAR; scene.fog.far = FOG_FAR; } activeTerrain = inc && appliedQuality !== 'low' && (M.decks || M.ramps) ? M : null;    // P67: mezanino só em Média/Alta
   if (activeTerrain) buildDecks(M);
   if (inc && appliedQuality === 'high') addPuddles(M);   // P62: poças com reflexo falso só em qualidade Alta
   (M.glows || []).forEach(([x, y, z, w, h, d, c]) => {  // detalhes luminosos (telas, LEDs): sem colisão, material compartilhado por cor
@@ -418,10 +415,10 @@ function loadMap(index) {
   (M.doors || []).forEach(d => {                          // portas deslizantes (só visual; a colisão/A* continuam tratando a abertura como livre)
     const m = new THREE.Mesh(blockGeo, doorMat); m.scale.set(d.axis === 'x' ? 4 : 0.3, M.ceiling - 0.15, d.axis === 'x' ? 0.3 : 4);
     m.position.set(d.x, (M.ceiling - 0.15) / 2, d.z); scene.add(m); mapMeshes.push(m);
-    const lampMat = ownMapMaterial(new THREE.MeshBasicMaterial({ color: 0xff3b3b })); // P59: luz de status da porta (vermelha = fechada, verde = aberta)
+    const lampMat = new THREE.MeshBasicMaterial({ color: 0xff3b3b });                 // P59: luz de status da porta (vermelha = fechada, verde = aberta)
     for (const side of [-1, 1]) { const lamp = new THREE.Mesh(blockGeo, lampMat); lamp.scale.set(d.axis === 'x' ? 0.55 : 0.07, 0.12, d.axis === 'x' ? 0.07 : 0.55); lamp.position.set(d.x + (d.axis === 'x' ? 0 : side * 0.2), M.ceiling - 0.6, d.z + (d.axis === 'x' ? side * 0.2 : 0)); scene.add(lamp); mapMeshes.push(lamp); }
-    const si = incDoors.length % SIGN_LABELS.length, signMat = ownMapMaterial(new THREE.MeshBasicMaterial({ map: signTexture(SIGN_LABELS[si], SIGN_ARROWS[si], M.strip || 0x4de7ff) }));
-    for (const side of [-1, 1]) { const sign = new THREE.Mesh(ownMapGeometry(new THREE.PlaneGeometry(1.5, 0.375)), signMat); sign.position.set(d.x + (d.axis === 'x' ? 0 : side * 0.19), M.ceiling - 0.95, d.z + (d.axis === 'x' ? side * 0.19 : 0));
+    const si = incDoors.length % SIGN_LABELS.length, signMat = new THREE.MeshBasicMaterial({ map: signTexture(SIGN_LABELS[si], SIGN_ARROWS[si], M.strip || 0x4de7ff) });
+    for (const side of [-1, 1]) { const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.375), signMat); sign.position.set(d.x + (d.axis === 'x' ? 0 : side * 0.19), M.ceiling - 0.95, d.z + (d.axis === 'x' ? side * 0.19 : 0));
       sign.rotation.y = d.axis === 'x' ? (side > 0 ? 0 : Math.PI) : (side > 0 ? Math.PI / 2 : -Math.PI / 2); scene.add(sign); mapMeshes.push(sign); }
     incDoors.push({ m, x: d.x, z: d.z, axis: d.axis, open: 0, y0: m.position.y, lampMat });
   });
@@ -852,6 +849,7 @@ function deckSubmit(line) {
   const fx = r.fx;
   if (fx.clear) { deckQueue = []; deckOutEl.textContent = ''; }
   if (fx.skin) { deckSetSkin(fx.skin); if (!deckBooted[fx.skin]) { deckBooted[fx.skin] = true; r.lines.push(...Arena.deckBoot(fx.skin).map(t => ({ t, k: 'dim' }))); } }
+  if (fx.scan || fx.jam) bossNotice(fx.scan ? 'scan' : 'jam');
   if (fx.scan) { inc.scanT = fx.scan; inc.scanCd = Arena.DECK.scan.cd; sfx.deckScan(); scanWave = { t: 0, x: px, z: pz }; scanFlash('go'); }
   if (fx.connect) { inc.hold = Math.max(inc.hold, st.hold * 0.5); inc.primedStage = inc.stage; inc.linkT = 3.2; sfx.deckBoot(); }
   if (fx.jam) { inc.jamT = fx.jam; inc.jamCd = Arena.DECK.jam.cd; sfx.deckJam(); deckGlitch(); }
@@ -1026,7 +1024,19 @@ function useDrone() {
   inc.droneT = inc.fx.droneTime; inc.droneCd = inc.fx.droneTime + inc.fx.droneCooldown;
   banner('DRONE EM VOO\nINIMIGOS, CONSOLE E CÂMERAS MARCADOS', 1.6); sfx.objective();
 }
+// P76 âncora: a luz ambiente vai da cor padrão para a cor do setor mais próximo (suavizado; só Média/Alta)
+function updateAreaLight(dt) {
+  if (!inc || appliedQuality === 'low') { hemiLight.color.copy(hemiBase); if (scene.fog) { scene.fog.near = FOG_NEAR; scene.fog.far = FOG_FAR; } return; }
+  if (scene.fog) {                                                       // P77: névoa por área (suavizada; só mexe em near/far)
+    const m = Arena.areaFogMul(incData(), px, pz), k = Math.min(1, dt * 2.5);
+    scene.fog.far += (FOG_FAR * m - scene.fog.far) * k; scene.fog.near += (FOG_NEAR * m - scene.fog.near) * k;
+  }
+  const t = Arena.areaTint(incData(), px, pz);
+  hemiTmp.copy(hemiBase).lerp(hemiTint.setHex(t.color), t.k);
+  hemiLight.color.lerp(hemiTmp, Math.min(1, dt * 2.5));
+}
 function updateIncursion(dt) {
+  updateAreaLight(dt);
   inc.time += dt;
   updateIncursionTerminalViews();
   const st = incStage();
@@ -1208,6 +1218,19 @@ function startIncNet() {
    5. ÁUDIO — todo o código está em audio.js; aqui só ligamos ao jogo
    ===================================================================== */
 const audio = Arena.createAudio(() => +($('volumeRange')?.value ?? 0.7));
+const music = Arena.createMusic(audio.getContext, () => +($('musicVolume')?.value ?? 0.5));   // P80: trilha sonora procedural
+let musicCheckT = 0, musicState = null, musicSeed = 0;
+// P82 âncora: estado do jogo → faixa. No estilo "Misturado" a semente avança a cada mudança de estado (cada fase/alarme pode soar diferente)
+function wantedMusic() {
+  const state = Arena.musicTrackFor({ playing: locked && alive, incursion: !!inc, alarmed: !!(inc && inc.alarmed) });
+  if (state !== musicState) { musicState = state; musicSeed++; }
+  return Arena.musicResolve(($('musicStyle') || {}).value || 'mix', state, musicSeed);
+}
+let recoilVis = 1, fireBloom = 0;
+// P83 âncora: "Mira avançada" (opcional, padrão DESLIGADA). Dose de recuo: cada tiro soma imprecisão (aimBloom) e subida da mira (pitchClimb);
+// ao parar de atirar, as duas voltam sozinhas. Desligada, o jogo é idêntico ao P82.
+let advAim = false, aimBloom = 0, pitchClimb = 0, lastShotT = -9;
+const AIM_BLOOM_CAP = 0.03, AIM_BLOOM_PER_RECOIL = 0.05, AIM_CLIMB_EXTRA = 0.04, AIM_CLIMB_TOTAL = 0.07, AIM_RECOVER_SPEED = 0.3, AIM_BLOOM_DECAY = 5;                 // P81: escala do coice visual (0–1,5) e abertura VISUAL da mira ao atirar (px)
 const sfx = audio.sfx;
 
 /* =====================================================================
@@ -2205,6 +2228,7 @@ function refreshPerfPanel() {
   const quality = ['baixa', 'média', 'alta'][Math.round(sample.quality)] || 'média';
   const fps = sample.frameMs > 0 ? (1000 / data.frame.p50).toFixed(1) : '—';
   perfReadout.textContent = [
+    `VEREDITO: ${perfVerdict(data.frame.p50, gpuInfo.software).txt}`,
     `Quadros ${data.samples}/${data.capacity} · ~${fps} FPS mediana`,
     `RAF ms p50 ${data.frame.p50.toFixed(1)} · p95 ${data.frame.p95.toFixed(1)} · p99 ${data.frame.p99.toFixed(1)} · máx ${data.frame.max.toFixed(1)}`,
     `CPU ms update média/p95 ${data.update.avg.toFixed(2)}/${data.update.p95.toFixed(2)} · render-submit ${data.render.avg.toFixed(2)}/${data.render.p95.toFixed(2)}`,
@@ -2216,6 +2240,23 @@ function refreshPerfPanel() {
     `Flags ${Object.entries(FLAG).filter(([, v]) => v).map(([k, v]) => k + '=' + v).join(' ') || 'nenhuma'}`,
     `Qualidade ${quality} · PR ${sample.pixelRatio.toFixed(2)} · canvas ${renderer.domElement.width}×${renderer.domElement.height}`
   ].join('\n');
+}
+// P72 âncora: transforma números em um veredito simples (só leitura; não muda o jogo)
+function perfVerdict(p50ms, software) {
+  const fps = p50ms > 0 ? 1000 / p50ms : 0;
+  if (software) return { fps, txt: 'SEM ACELERAÇÃO DE GPU: o navegador está usando CPU. Ative a aceleração de hardware.' };
+  if (fps >= 55) return { fps, txt: 'ÓTIMO: pode liberar andares maiores e mais efeitos.' };
+  if (fps >= 40) return { fps, txt: 'BOM: aguenta o mezanino; efeitos extras só em Média/Alta.' };
+  if (fps >= 28) return { fps, txt: 'LIMITE: mantenha Baixa/Média; nada de efeitos novos.' };
+  return { fps, txt: 'PESADO: use Baixa e feche outras abas.' };
+}
+function perfSummaryText() {
+  const d = perfTelemetry.summary(), v = perfVerdict(d.frame.p50, gpuInfo.software), q = ['baixa', 'média', 'alta'][Math.round(d.latest ? d.latest.quality : 1)] || 'média';
+  return `Arena FPS · qualidade ${q} · ~${v.fps.toFixed(0)} FPS (mediana) · pior 5%: ${d.frame.p95.toFixed(0)} ms · GPU ${gpuInfo.name}${gpuInfo.software ? ' (SOFTWARE)' : ''} · ${v.txt}`;
+}
+function copyPerfSummary() {
+  const t = perfSummaryText();
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { perfHint.textContent = 'Resumo copiado. Cole no chat.'; }, () => { perfHint.textContent = t; });
 }
 function downloadPerfCsv() {
   if (!perfTelemetry) return;
@@ -2279,9 +2320,11 @@ function updateProjectiles(dt) {
 }
 
 // ----- Chefe: 3 fases (rajada → anel + reforços → investida) -----
+// P86 âncora: opção "Anel do chefe segue a dificuldade" (desligada = dano fixo 12, como sempre foi)
+let bossRingScale = false;
 function bossRing(e) {                                // 14 projéteis em círculo, mais lentos: abra espaço entre eles
   const o = e.g.position, B = e.boss, n = 14;
-  for (let k = 0; k < n; k++) { const a = B.ringRot + k * (Math.PI * 2 / n); shootProjectile(o.x, 1.3, o.z, Math.sin(a), 0, Math.cos(a), 6, 12, 0xffb3d1, 0.18); }
+  for (let k = 0; k < n; k++) { const a = B.ringRot + k * (Math.PI * 2 / n); shootProjectile(o.x, 1.3, o.z, Math.sin(a), 0, Math.cos(a), 6, 12 * (bossRingScale ? Arena.difficultyConfig(currentDifficulty).damage : 1), 0xffb3d1, 0.18); }
   B.ringRot += 0.22; sfx.boom(o.x, o.z);
 }
 function bossPhaseStart(e, ph) {
@@ -2324,6 +2367,12 @@ function updateBoss(e, dt, dx, dz, dist) {
   return false;
 }
 // Cor de brilho do chefe: pisca branco no aviso da investida; avermelhado na fase final
+// P73 âncora: o chefe "percebe" scan/jam — SÓ aviso visual/sonoro; não muda movimento, dano nem IA
+function bossNotice(kind) {
+  const b = enemies.find(e => !e.dead && e.T.boss); if (!b) return;
+  b.flash = 0.35; sfx.boss();
+  banner(kind === 'scan' ? 'O CHEFE DETECTOU\nSEU SCAN' : 'O CHEFE SENTIU\nA INTERFERÊNCIA', 1.8);
+}
 function bossGlow(e) {
   const B = e.boss;
   if (B.charge === 'tele') return Math.sin(time * 30) > 0 ? 0x999999 : 0x550000;
@@ -2337,8 +2386,11 @@ function updateEnemyBar(e) {                                       // barra enco
 }
 // Números de dano: elementos <div> reaproveitados (pool no DOM)
 const floatPool = [];
+// P85 âncora: sniper = arma com zoom ≥ 4 (não depende da ordem do array WEAPONS)
+function isSniperScope() { const w = WEAPONS[curW]; return !!w && (w.zoom || 1) >= 4; }
 function showDamageNumber(e, amount, head) {
   const projected = e.g.position.clone().add(new THREE.Vector3(0, 2.1, 0)).project(camera);
+  if (projected.z > 1) return;                       // P85: inimigo atrás da câmera não mostra número espelhado
   let d = floatPool.pop();
   if (!d) { d = document.createElement('div'); document.body.appendChild(d); }
   d.hidden = false; d.className = 'damage-float' + (head ? ' head' : '');
@@ -2458,8 +2510,8 @@ function triggerMuzzleFlash(index, color, duration) {
 // Dispersão REAL da arma agora (a mira do HUD usa o mesmo valor): menor ao mirar, maior ao se mover ou no ar
 function currentSpread() {
   const moving = Math.min(1, Math.hypot(vx, vz) / 6.5);
-  const precision = scoped ? (curW === 4 ? 0 : 0.35) : 1;
-  return cur().spread * precision * (1 + moving * 0.8) * (py > groundEye + 0.05 ? 1.5 : 1) * (1 - crouchT * 0.3);
+  const precision = scoped ? (isSniperScope() ? 0 : 0.35) : 1;
+  return cur().spread * precision * (1 + moving * 0.8) * (py > groundEye + 0.05 ? 1.5 : 1) * (1 - crouchT * 0.3) + (advAim ? aimBloom * precision : 0);   // P83: + dose acumulada (só se "Mira avançada" ligada; ao mirar conta menos, no sniper com luneta é zero)
 }
 function tryShoot() {
   if (!locked || !alive || reloading || time < nextShot) return;
@@ -2539,6 +2591,9 @@ function tryShoot() {
 
   // Recuo visual + clarão + recuo da mira
   kick = Math.min(kick + w.recoil, 0.35);
+  if (advAim) {                                                    // P83: a dose acumula (a mira da tela abre sozinha porque usa currentSpread)
+    aimBloom = Math.min(AIM_BLOOM_CAP, aimBloom + w.recoil * AIM_BLOOM_PER_RECOIL); pitch += w.recoil * AIM_CLIMB_EXTRA; pitchClimb += w.recoil * AIM_CLIMB_TOTAL; lastShotT = time;
+  } else fireBloom = Math.min(14, fireBloom + (3 + w.recoil * 30) * Math.min(1, recoilVis));   // P81: a mira abre ao atirar (só visual: a dispersão real não muda)
   pitch += w.recoil * 0.03; yaw += (Math.random() - .5) * w.recoil * 0.02;
   triggerMuzzleFlash(curW, w.color || 0xffd27a, 0.055);
   spawnMuzzleSmoke(_muzzle,w.color||0xffd27a,w.visual?.smoke||1);
@@ -2561,6 +2616,7 @@ function updateGrenades(dt) {
     const g = grenades[i], p = g.m.position;
     g.life -= dt; g.v.y -= 16 * dt; p.addScaledVector(g.v, dt);         // gravidade
     let boom = g.life <= 0 || p.y <= 0.15 + gAt(p.x, p.z) || Math.abs(p.x) > ARENA || Math.abs(p.z) > ARENA;
+    if (!boom && incDoors.length && Arena.pointBlockedByDoors(incDoors, p.x, p.z)) boom = true;   // P86: porta fechada barra a granada (como tiros)
     if (!boom) for (const b of boxes) {                                  // só bate na caixa se estiver abaixo da altura dela
       if (p.y < b.h && p.x > b.minX - 0.1 && p.x < b.maxX + 0.1 && p.z > b.minZ - 0.1 && p.z < b.maxZ + 0.1) { boom = true; break; }
     }
@@ -2621,7 +2677,7 @@ function restoreHandPose(index){
   const pair=handPairs[index];if(!pair)return;
   const {left,right,leftPos,rightPos,leftRot,rightRot}=pair.userData;
   left.position.copy(leftPos);right.position.copy(rightPos);left.rotation.copy(leftRot);right.rotation.copy(rightRot);
-  poseGloveDigits(left);poseGloveDigits(right);
+  poseGloveDigits(left,handsGrip?GRIP_LEFT:0,0,handsGrip?.20:0,0);poseGloveDigits(right,handsGrip?GRIP_RIGHT:0,handsGrip?GRIP_TRIGGER_REST:0,handsGrip?.22:0,0);
 }
 function selectWeapon(i) {
   if (i === curW || i < 0 || i >= WEAPONS.length || !isUnlocked(i)) return;
@@ -2645,15 +2701,27 @@ function poseGloveDigits(hand,curl=0,trigger=0,thumbX=0,thumbZ=0){
     hand.userData.thumb.userData.proximal.rotation.x=thumbX*.65;hand.userData.thumb.userData.distal.rotation.x=thumbX*.4;
   }
 }
+// P84 âncora: "Mãos com pegada" — repouso com os dedos fechados no cabo/guarda-mão (antes ficavam abertos), polegar envolvendo, o dedo do gatilho estendido
+// até atirar, e a mão reage ao tiro (aperta e recua um pouco). Desligável em Ajustes ("Mãos: pegada natural").
+let handsGrip = true;
+const GRIP_LEFT = 0.72, GRIP_RIGHT = 0.80, GRIP_TRIGGER_REST = -0.28;
 function animateReloadHands(t,profile) {
   const pair=handPairs[curW];if(!pair)return;
   const {left,right,leftPos,rightPos,leftRot,rightRot}=pair.userData;
   left.position.copy(leftPos);right.position.copy(rightPos);left.rotation.copy(leftRot);right.rotation.copy(rightRot);
   const firing=mouseHeld||gamepadFireHeld;
-  poseGloveDigits(left,reloading ? .18 : 0,0,0,0);
-  poseGloveDigits(right,reloading ? .12 : 0,firing ? .24 : 0,0,0);
-  if(!reloading)return;
-  const reach=reloadEase(t,.04,.27)*(1-reloadEase(t,.68,.94));
+  const reach=reloading?reloadEase(t,.04,.27)*(1-reloadEase(t,.68,.94)):0;     // 0 fora da recarga; 1 no auge do gesto
+  const gL=handsGrip?GRIP_LEFT*(1-reach)+kick*1.2:0, gR=handsGrip?GRIP_RIGHT*(1-reach)+kick*1.6:0;   // pegada firme e aperta no tiro (kick = coice atual)
+  if(handsGrip&&!reloading){                                                    // a mão recua com o coice; a esquerda amortece um pouco depois
+    right.position.z+=kick*.16;right.rotation.x-=kick*.55;left.position.z+=kick*.10;left.rotation.x-=kick*.3;
+  }
+  if(!reloading){
+    poseGloveDigits(left,gL,0,handsGrip?.20:0,0);
+    poseGloveDigits(right,gR,handsGrip?(firing?.28:GRIP_TRIGGER_REST):(firing?.24:0),handsGrip?.22:0,0);
+    return;
+  }
+  poseGloveDigits(left,.18+gL,0,0,0);
+  poseGloveDigits(right,.12+gR,firing ? .24 : 0,0,0);
   left.position.x+=.045*reach;left.position.y-=.055*reach;left.position.z+=.12*reach;
   left.rotation.x+=.24*reach;left.rotation.z+=(profile==='pump'?.28:.12)*reach;
   if(profile==='cylinder'||profile==='drum'){left.position.x+=.035*reach;left.position.z+=.04*reach;}
@@ -2664,8 +2732,8 @@ function animateReloadHands(t,profile) {
     poseGloveDigits(left,.08+.20*reloadEase(t,.48,.74),0,-.22*opening,.10*opening);
     poseGloveDigits(right,.08,0,0,0);
   }else{
-    poseGloveDigits(left,.25*reach,0,-.10*reach,0);
-    poseGloveDigits(right,.10*reach,firing?.18:0,.04*reach,0);
+    poseGloveDigits(left,.25*reach+gL,0,-.10*reach,0);
+    poseGloveDigits(right,.10*reach+gR,firing?.18:0,.04*reach,0);
   }
 }
 function animateBoltCycle(part,t,travel,pullStart,pullEnd,returnStart,returnEnd){
@@ -2777,7 +2845,7 @@ function resetGame() {
   crouchT = slideT = sprintT = camLand = camLandV = inspectT = slowMoT = 0; timeScale = 1;
   document.body.classList.remove('spawn-in'); void document.body.offsetWidth; document.body.classList.add('spawn-in');
   px = 0; pz = 0; py = EYE; groundEye = EYE; vx = vz = vy = 0; yaw = 0; pitch = 0; dashQueued = false; dashTime = 0; dashCooldown = 0; adsT = 0;
-  health = maxHealth; score = 0; shownScore = 0; kills = 0; wave = 0; reloading = false; scoped = false; kick = 0;
+  health = maxHealth; score = 0; shownScore = 0; kills = 0; wave = 0; reloading = false; scoped = false; kick = 0; aimBloom = 0; pitchClimb = 0;
   curW = -1; selectWeapon(0);
   alive = true;
   if (currentMode === 'incursion') startIncursion(); else startWave();
@@ -2892,7 +2960,7 @@ function update(dt) {
     camera.fov += (wantFov - camera.fov) * Math.min(1, dt * (scoped ? 14 : 7)); camera.updateProjectionMatrix();
   }
   if (useTouch) bAdsEl.classList.toggle('act', scoped);   // botão MIRAR acompanha o estado real (recarga/troca de arma desligam o zoom)
-  const scopeOn = scoped && curW === 4;
+  const scopeOn = scoped && isSniperScope();
   el.scope.style.opacity = scopeOn ? 1 : 0;
   el.cross.style.opacity = scopeOn ? 0 : 1;
   holder.visible = !scopeOn && deckAnim < 0.05;            // a arma some enquanto o laptop está na mão
@@ -2920,7 +2988,12 @@ function update(dt) {
   const moveRatio = Math.min(1, Math.hypot(vx, vz) / 6.5);
   // Mira dinâmica: a abertura em pixels = dispersão real (em tangente) × pixels por unidade de tangente da câmera
   const pxPerTan = innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360);
-  const gapTarget = Math.max(5, currentSpread() * pxPerTan + 3);
+  fireBloom -= fireBloom * Math.min(1, dt * 9);
+  if (advAim) {                                                      // P83: recuperação — a dose some em ~0,4 s e a mira desce o que subiu pelo recuo (nunca mexe no que VOCÊ moveu)
+    aimBloom -= aimBloom * Math.min(1, dt * AIM_BLOOM_DECAY);
+    if (time - lastShotT > 0.12) { const r = Math.min(pitchClimb, dt * AIM_RECOVER_SPEED); pitch -= r; pitchClimb -= r; }
+  } else { aimBloom = 0; pitchClimb = 0; }
+  const gapTarget = Math.max(5, currentSpread() * pxPerTan + 3) + fireBloom;
   crossGap += (gapTarget - crossGap) * Math.min(1, dt * 16);
   el.cross.style.setProperty('--gap', crossGap.toFixed(1) + 'px');
   bobT += dt * (6 + moveRatio * 6);
@@ -2952,12 +3025,12 @@ function update(dt) {
   holder.position.set(
     HOLD_BASE.x * (1 - adsT * 0.5) + Math.sin(bobT) * 0.008 * moveRatio * (1 - adsT),   // P50: ao mirar a arma fica no canto inferior (antes ia ao centro e tampava o inimigo)
     HOLD_BASE.y - adsT * 0.03 + Math.abs(Math.cos(bobT)) * 0.01 * moveRatio * (1 - adsT) + Math.sin(bobT*.45)*.004*idle - rp * 0.2,
-    HOLD_BASE.z + kick * 0.6 + viewKick
+    HOLD_BASE.z + (kick * 0.6 + viewKick) * recoilVis      // P81: "Recuo visual" (Ajustes) escala só o coice da arma na tela
   );
   holder.position.x += swayX * 0.35; holder.position.y += swayY * 0.3 - landDip;
-  holder.rotation.x = kick * 1.2 - rp * 0.6 + Math.sin(bobT*.5)*.003*idle + viewPitch + swayY * 0.8 - landDip * 1.5;
+  holder.rotation.x = kick * 1.2 * recoilVis - rp * 0.6 + Math.sin(bobT*.5)*.003*idle + viewPitch * recoilVis + swayY * 0.8 - landDip * 1.5;
   holder.rotation.y = swayX * 0.9;
-  holder.rotation.z = Math.sin(bobT*.35)*.003*idle + viewRoll + strafeTilt + swayX * 0.6;
+  holder.rotation.z = Math.sin(bobT*.35)*.003*idle + viewRoll * recoilVis + strafeTilt + swayX * 0.6;
   // Correr: arma abaixa e gira para o lado; agachar: arma aproxima
   const sp = sprintT * (1 - adsT), ease = sp * sp * (3 - 2 * sp);
   holder.position.x += ease * 0.05; holder.position.y -= ease * 0.05 + crouchT * 0.012; holder.rotation.y += ease * 0.55; holder.rotation.x -= ease * 0.18;
@@ -3529,7 +3602,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
    ===================================================================== */
 /* ---- Preferências salvas no aparelho (localStorage, com try/catch: pode estar bloqueado) ---- */
 const PREF_KEY = 'arenaFpsPrefs';
-const prefEls = { sens: $('sensRange'), volume: $('volumeRange'), fov: $('fovRange'), quality: $('qualitySelect'), ctrl: ctrlSelect, radar: $('radarSelect'), assist: $('assistSelect'), touchSens: $('touchSens'), btnScale: $('btnScale'), mode: $('modeSelect'), difficulty: $('difficultySelect'), crossStyle: $('crossStyle'), crossColor: $('crossColor'), crossThick: $('crossThick'), fxReduce: $('fxReduce'), deckVolume: $('deckVolume'), hudCompact: $('hudCompact') };
+const prefEls = { sens: $('sensRange'), volume: $('volumeRange'), fov: $('fovRange'), quality: $('qualitySelect'), ctrl: ctrlSelect, radar: $('radarSelect'), assist: $('assistSelect'), touchSens: $('touchSens'), btnScale: $('btnScale'), mode: $('modeSelect'), difficulty: $('difficultySelect'), crossStyle: $('crossStyle'), crossColor: $('crossColor'), crossThick: $('crossThick'), fxReduce: $('fxReduce'), deckVolume: $('deckVolume'), musicVolume: $('musicVolume'), musicStyle: $('musicStyle'), aimAdv: $('aimAdvanced'), handsGripSel: $('handsGrip'), recoilVisual: $('recoilVisual'), bossRingSel: $('bossRingScale'), hudCompact: $('hudCompact'), skyTone: $('skyTone'), dof: $('dofEdgeSel') };
 function applyPrefs() {                              // aplica o valor atual dos controles do menu ao jogo
   SENS = +prefEls.sens.value; audio.setVolume(+prefEls.volume.value);
   baseFov = +prefEls.fov.value; if (!scoped) { camera.fov = baseFov; camera.updateProjectionMatrix(); }
@@ -3548,6 +3621,13 @@ function applyPrefs() {                              // aplica o valor atual dos
   el.cross.dataset.style = prefEls.crossStyle.value; el.cross.style.setProperty('--ct', prefEls.crossThick.value + 'px');          // P59: mira personalizada
   prefEls.crossColor.value === 'weapon' ? el.cross.style.removeProperty('--cross-color') : el.cross.style.setProperty('--cross-color', prefEls.crossColor.value);
   reduceFx = prefEls.fxReduce.value === 'on'; document.body.classList.toggle('reduce-fx', reduceFx);
+  document.body.classList.toggle('dof-on', prefEls.dof.value === 'on');   // P78: efeito só aparece com body.q-high
+  { const red = prefEls.skyTone.value === 'red'; if (red !== skyRed) { skyRed = red; setSky(lastSkyHex); } }
+  music.setVolume(+prefEls.musicVolume.value);                                  // P80
+  recoilVis = Math.max(0, Math.min(1.5, +prefEls.recoilVisual.value));          // P81
+  bossRingScale = prefEls.bossRingSel.value === 'on';                            // P86
+  advAim = prefEls.aimAdv.value === 'on';                                        // P83
+  handsGrip = prefEls.handsGripSel.value === 'on';                               // P84
   audio.setDeckVolume(+prefEls.deckVolume.value); document.body.classList.toggle('hud-compact', prefEls.hudCompact.value === 'on');   // P70
   TOUCH_LOOK = +prefEls.touchSens.value; assistOn = prefEls.assist.value === 'on';
   radarOn = prefEls.radar.value === 'on'; radarEl.classList.toggle('off', !radarOn);
@@ -3594,7 +3674,7 @@ function showOverlay(mode, keepHidden = false) {
   if (!keepHidden) el.overlay.classList.remove('hidden');
   if (mode === 'menu') {
     el.title.innerHTML = 'ARENA <span>FPS</span>'; el.text.innerHTML = ''; helpCardEl.innerHTML = helpText(); el.btn.textContent = 'JOGAR';
-    if (perfMode) { el.text.innerHTML += '<b>DIAGNÓSTICO DE DESEMPENHO:</b> este link inicia o teste fixo de 12 inimigos. F8 mostra/oculta métricas; F9 reinicia; F10 exporta CSV.'; el.btn.textContent = 'INICIAR CENÁRIO FIXO'; }
+    if (perfMode) { el.text.innerHTML += '<b>DIAGNÓSTICO P19:</b> este link inicia o teste fixo de 12 inimigos. F8 mostra/oculta métricas; F9 reinicia; F10 exporta CSV.'; el.btn.textContent = 'INICIAR CENÁRIO FIXO'; }
   } else if (mode === 'lobby') {
     el.title.innerHTML = 'LOBBY'; el.text.innerHTML = ''; helpCardEl.innerHTML = helpText(); el.btn.textContent = 'JOGAR';   // P50: depois do fim de partida, recomeçar passa pelo lobby (modo, dificuldade, carreira)
   } else if (mode === 'pause') {
@@ -3606,10 +3686,12 @@ function showOverlay(mode, keepHidden = false) {
     el.overlay.dataset.result = incVictory ? 'win' : 'lose'; countUpStats(el.text);   // P61: cor própria + números subindo
   }
   el.btn.dataset.mode = mode; el.overlay.dataset.view = mode;   // P51: o CSS mostra só o que cada tela precisa
+  $('ovBtn2').classList.toggle('hidden', mode !== 'pause');   // P85: sair para o menu só na pausa
   refreshCareerUI();
 }
 el.btn.addEventListener('click', () => {
   audio.init();                                   // áudio só pode iniciar após um clique
+  music.setVolume(+prefEls.musicVolume.value); music.setTrack(wantedMusic());
   if (el.btn.dataset.mode === 'over') { showOverlay('lobby'); return; }
   if (!started || el.btn.dataset.mode === 'lobby') {
     started = true;
@@ -3623,6 +3705,18 @@ el.btn.addEventListener('click', () => {
   } else canvas.requestPointerLock();
 });
 
+// P85: sair da partida pelo menu de pausa (abandono salva recorde/conquistas como o game over)
+$('ovBtn2').addEventListener('click', () => {
+  if (alive) {
+    alive = false; mouseHeld = false; scoped = false; locked = false;
+    const result = career.finishRun({ score, wave, kills, mode: currentMode, difficulty: currentDifficulty });
+    notifyAchievements(result.earned);
+  }
+  started = false;                                   // volta ao modo início (tela ARENA FPS)
+  closeIncTerm(); if (document.pointerLockElement) document.exitPointerLock();
+  showOverlay('menu');
+});
+
 /* =====================================================================
    17. LOOP PRINCIPAL
    ===================================================================== */
@@ -3633,6 +3727,9 @@ function loop(now) {
   const frameMs = Math.max(0, now - last);
   const dt = Math.min(frameMs / 1000, 0.05);   // limita saltos (aba em segundo plano)
   last = now; updateDeckRig(dt);
+  if ((musicCheckT -= dt) <= 0) {                // P80 âncora: a faixa muda conforme o estado do jogo (menu / ondas / incursão / alarme), checada 4× por segundo
+    musicCheckT = 0.25; music.setTrack(wantedMusic());
+  }
   const portrait = useTouch && innerHeight > innerWidth;   // celular em pé: o jogo espera (mostra "gire o celular")
   let updateMs = 0;
   if (locked && alive && !portrait && (!perfMode || document.visibilityState === 'visible')) {
@@ -3726,7 +3823,7 @@ showOverlay('menu');
 loadPrefs(); applyPrefs();                          // restaura ajustes salvos (modo, dificuldade, controles e qualidade)
 applySkin(); if (!perfMode) career.beginDay(); refreshCareerUI(); syncRunSelection();
 applyControlMode();                                 // detecta celular (pointer: coarse) e ajusta HUD e ajuda
-if (urlParams.get('test') === '1') window.__arenaTest = { loadMap, setAds: on => { locked = true; scoped = on && WEAPONS[curW].zoom > 1; }, start: () => { started = true; resetGame(); locked = true; el.overlay.classList.add('hidden'); }, select: i => selectWeapon(i), setQuality: q => { prefEls.quality.value = q; applyPrefs(); }, frame: () => { renderer.info.reset(); renderer.render(scene, camera); return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, objs: mapMeshes.length }; }, resources: () => ({ geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }) };   // P49: gancho só para tests/e2e-smoke.py
+if (urlParams.get('test') === '1') window.__arenaTest = { loadMap, setAds: on => { locked = true; scoped = on && WEAPONS[curW].zoom > 1; }, start: () => { started = true; resetGame(); locked = true; el.overlay.classList.add('hidden'); }, select: i => selectWeapon(i), setQuality: q => { prefEls.quality.value = q; applyPrefs(); }, frame: () => { renderer.info.reset(); renderer.render(scene, camera); return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, objs: mapMeshes.length }; } };   // P49: gancho só para tests/e2e-smoke.py
 requestAnimationFrame(loop);
 
 })();

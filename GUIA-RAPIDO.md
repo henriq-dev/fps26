@@ -81,10 +81,17 @@ A suíte executa testes de regras/módulos e `node --check` nos arquivos JavaScr
 
 ## 5. Diagnóstico de desempenho
 
-- Abra `http://localhost:8000/?perf=1` para acessar o modo de telemetria e cenário fixo, quando disponível.
+- Sem digitar URL: no menu, abra **Diagnóstico** e clique em "Abrir em modo diagnóstico". O painel mostra um **VEREDITO** (ÓTIMO/BOM/LIMITE/PESADO) e o botão **Copiar resumo** copia uma linha para colar no chat.
+- Ou abra `http://localhost:8000/?perf=1` para acessar o modo de telemetria e cenário fixo, quando disponível.
 - Teclas do painel de desempenho: **F8** mostrar/ocultar, **F9** reiniciar cenário e **F10** exportar CSV.
 - Compare o resultado no computador ou celular real: Chromium headless e SwiftShader servem para verificar funcionamento, não para prever o FPS do aparelho.
 - Se houver queda de fluidez, teste primeiro qualidade **Baixa**, feche abas pesadas e verifique se o navegador está usando aceleração gráfica.
+
+## 5b. Opções do menu (Ajustes) e deck
+
+- **Volume dos sons do deck** (0 a 1,5), **HUD compacto** (só pontuação e onda) e **Céu avermelhado** — todos opcionais, o padrão não muda nada e ficam salvos.
+- **Gamepad:** o menu permite remapear os botões (clique na ação e aperte o botão).
+- **Deck (tecla T, só na Incursão):** `help` lista os comandos; `help <comando>` explica um; `missao` mostra ordem, direção e distância; `ls`/`cat`/`grep` leem arquivos fictícios de cada prédio.
 
 ## 6. PWA e modo offline
 

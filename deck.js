@@ -56,6 +56,19 @@ Arena.deckFileList = (ctx = {}) => Arena.DECK_FILES.concat(Arena.DECK_BUILDING_F
 Arena.deckFile = (name, ctx = {}) => { const f = Arena.deckFileList(ctx).find(x => x.name === name); return f ? f.content(ctx).map(t => ({ t, k: 'out' })) : null; };
 
 // ctx = { skin, scanCd, jamCd, targets: [{ label, dist }] }  →  { lines: [{t,k}], fx: { scan?, jam?, skin?, clear?, exit? } }
+// P71: manual curto de cada comando (texto didático, tudo simulado)
+Arena.DECK_MAN = {
+  scan: 'Varre a rede FICTÍCIA e marca alvos na tela. Tem recarga (veja "status"). Alias: nmap.',
+  jam: 'Interfere nas câmeras e torretas por alguns segundos. Tem recarga própria.',
+  missao: 'Mostra setor, ordem atual, direção (bússola) e distância até o console.',
+  connect: 'Só funciona perto do console: prepara a sessão e adianta 50% da barra de E.',
+  status: 'Lista recargas do scan/jam, câmeras, alarme e quantas ameaças ativas existem.',
+  grep: 'grep <termo> [arquivo] procura texto nos arquivos do deck deste prédio.',
+  cat: 'cat <arquivo> mostra um arquivo. Use "ls" para ver os nomes.',
+  ls: 'Lista os arquivos do deck (os do prédio atual aparecem junto).',
+  theme: 'theme kali | theme arch — troca o visual do terminal.',
+  ssh: 'Simulado: só aceita endereços 192.0.2.x e sempre responde "acesso negado".'
+};
 Arena.deckRun = (line, ctx = {}) => {
   const skin = Arena.DECK_SKINS[ctx.skin] || Arena.DECK_SKINS.kali;
   const raw = String(line || '').trim(), fx = {};
@@ -65,7 +78,10 @@ Arena.deckRun = (line, ctx = {}) => {
   const cmd = parts[0].toLowerCase(), args = parts.slice(1);
   const L = [];
 
-  if (cmd === 'help' || cmd === 'ajuda' || cmd === '?') {
+  if ((cmd === 'help' || cmd === 'ajuda' || cmd === 'man') && args[0]) {          // P71: help <comando>
+    const k = args[0].toLowerCase() === 'nmap' ? 'scan' : args[0].toLowerCase();
+    L.push(Arena.DECK_MAN[k] ? o(`${k}: ${Arena.DECK_MAN[k]}`) : o(`sem manual para "${args[0]}". Digite help para a lista.`, 'warn'));
+  } else if (cmd === 'help' || cmd === 'ajuda' || cmd === '?' || cmd === 'man') {
     L.push(o('Comandos do CYBERDECK (tudo simulado):', 'dim'),
       o('  scan      varre a rede fictícia e marca alvos na tela (alias: nmap)'),
       o('  jam       interfere nas câmeras e torretas por alguns segundos'),
@@ -74,6 +90,7 @@ Arena.deckRun = (line, ctx = {}) => {
       o('  theme     troca o visual: theme kali | theme arch'),
       o('  neofetch  mostra o sistema do deck   ·   uname, whoami, ls, cat notas.txt'),
       o('  status    mostra recargas, câmeras, alarme   ·   avisos, date, uptime, ip a, history'),
+      o('  help <comando>  explica um comando (ex.: help scan)'),
       o('  Tab completa o comando   ·   ↑/↓ histórico   ·   clear limpa   ·   exit (ou Esc) fecha'));
   } else if (cmd === 'clear' || cmd === 'cls') { fx.clear = true; }
   else if (cmd === 'exit' || cmd === 'quit') { fx.exit = true; }
@@ -159,7 +176,7 @@ Arena.deckCompass = (dx, dz) => {
   const a = (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360;                 // 0° = norte, 90° = leste
   return ['norte', 'nordeste', 'leste', 'sudeste', 'sul', 'sudoeste', 'oeste', 'noroeste'][Math.round(a / 45) % 8];
 };
-Arena.DECK_COMMANDS = ['missao', 'help', 'scan', 'nmap', 'jam', 'connect', 'status', 'theme', 'neofetch', 'uname', 'whoami', 'id', 'pwd', 'ls', 'cat', 'grep', 'ssh', 'avisos', 'date', 'uptime', 'ip', 'echo', 'history', 'motd', 'clear', 'exit'];
+Arena.DECK_COMMANDS = ['missao', 'help', 'man', 'scan', 'nmap', 'jam', 'connect', 'status', 'theme', 'neofetch', 'uname', 'whoami', 'id', 'pwd', 'ls', 'cat', 'grep', 'ssh', 'avisos', 'date', 'uptime', 'ip', 'echo', 'history', 'motd', 'clear', 'exit'];
 // Tab: completa o 1º termo (ou o argumento de "theme"). Devolve { line, options } — options só quando há mais de uma opção.
 Arena.deckComplete = (line) => {
   const m = /^(\s*)(\S*)$/.exec(line), t = /^(\s*theme\s+)(\S*)$/i.exec(line);
